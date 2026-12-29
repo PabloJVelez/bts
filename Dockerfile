@@ -23,6 +23,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV META_MEASUREMENT_ENABLED=false
 
 RUN corepack disable 2>/dev/null || true \
   && npm install -g yarn@1.22.22
@@ -32,6 +33,8 @@ RUN yarn install --frozen-lockfile --production
 
 COPY --from=builder /app/build ./build
 COPY --from=builder /app/server.mjs ./server.mjs
+COPY --from=builder /app/scripts/meta-preflight.mjs ./scripts/meta-preflight.mjs
+COPY --from=builder /app/app/lib/meta-config.server.js ./app/lib/meta-config.server.js
 
 RUN chown -R node:node /app
 USER node

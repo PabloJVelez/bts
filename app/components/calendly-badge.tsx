@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { bookingSignal } from "~/lib/meta.client";
 
 const CALENDLY_URL = "https://calendly.com/pmltechpile/30min";
 const PREPARE_EVENT = "bts:prepare-booking";
@@ -31,11 +32,16 @@ export function CalendlyBookingDialog() {
       url.searchParams.set("embed_type", "Inline");
       setSrc(url.toString());
     };
-    const show = () => { prepare(); setOpen(true); };
+    const show = () => { prepare(); setOpen(true); bookingSignal("BookingOpened"); };
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== "https://calendly.com" || event.source !== frame.current?.contentWindow) return;
       if (["calendly.profile_page_viewed", "calendly.event_type_viewed", "calendly.date_and_time_selected", "calendly.event_scheduled"].includes(event.data?.event)) {
         setReady(true);
+        if (!dialog.current?.open) return;
+        if (event.data.event === "calendly.date_and_time_selected") bookingSignal("TimeSelected");
+        if (event.data.event === "calendly.event_scheduled") {
+          bookingSignal("Schedule", event.data.payload?.invitee?.uri);
+        }
       }
     };
     window.addEventListener(PREPARE_EVENT, prepare);

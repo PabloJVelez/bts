@@ -1,0 +1,268 @@
+// Run after npm run build. Never contact Meta or create an appointment.
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { setTimeout as wait } from "node:timers/promises";
+import { chromium } from "playwright";
+import express from "express";
+import { createRequestHandler } from "@react-router/express";
+import * as build from "../build/server/index.js";
+
+const app = express();
+app.use(express.static("build/client"));
+app.all("*", createRequestHandler({ build, mode: "production" }));
+const server = app.listen(0, "127.0.0.1");
+await once(server, "listening");
+const origin = "http://127.0.0.1:" + server.address().port;
+const url = origin + "/api/meta-events";
+const typeId = randomUUID();
+const event = "https://api.calendly.com/scheduled_events/" + randomUUID();
+const invitee = event + "/invitees/" + randomUUID();
+const pixel = "123456789012345";
+const hash = s => createHash("sha256").update(s).digest("hex");
+Object.assign(process.env, {
+  META_MEASUREMENT_ENABLED: "true", META_SITE_ORIGIN: origin, META_PIXEL_ID: "", META_CAPI_TOKEN: "mock-capi",
+  META_TEST_EVENT_CODE: "TEST123", META_TRUST_CF_IP: "false",
+  CALENDLY_BTS_EVENT_TYPE_ID: typeId, CALENDLY_API_TOKEN: "mock-calendar",
+});
+const deliveries = [], errors = [], attempts = [], requests = [];
+const nativeFetch = global.fetch;
+let validBooking = true;
+let overrides = {};
+let holdLookup;
+let lookups = 0;
+global.fetch = async (target, options) => {
+  const endpoint = String(target);
+  if (endpoint === event || endpoint.startsWith(event + "/invitees/")) {
+    assert.equal(options.headers.Authorization, "Bearer mock-calendar");
+    lookups++;
+    if (holdLookup) await holdLookup;
+    return Response.json({ resource: endpoint === event ? {
+      status: "active", event_type: "https://api.calendly.com/event_types/" + (validBooking ? typeId : randomUUID()),
+    } : {
+      status: "active", uri: endpoint.replace("/scheduled_events/", "/api/v2/scheduled_events/"), event, created_at: new Date().toISOString(),
+      email: " Test@Example.COM ", questions_and_answers: [{ answer: "private" }], ...overrides,
+    } });
+  }
+  assert.equal(endpoint, "https://graph.facebook.com/v27.0/" + pixel + "/events");
+  assert.equal(options.headers.Authorization, "Bearer mock-capi");
+  const payload = JSON.parse(options.body);
+  assert.equal(payload.test_event_code, "TEST123");
+  const [data] = payload.data;
+  attempts.push(data);
+  if (data.event_name === "TimeSelected" && attempts.filter(x => x.event_name === "TimeSelected").length === 1) {
+    return new Response("", { status: 503 });
+  }
+  deliveries.push(data);
+  return Response.json({ events_received: 1 });
+};
+
+async function until(check) {
+  for (let i = 0; i < 80; i++) {
+    if (await check()) return;
+    await wait(75);
+  }
+  assert.fail("Timed out: " + check + "; errors: " + errors.join("; "));
+}
+let browser;
+async function open({ mobile = false, gpc = false, gpcHeader = false, blocked = false, broken = false, query = "fbclid=AbC_test-42" } = {}) {
+  const p = await browser.newPage({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
+  p.setDefaultTimeout(5000);
+  p.on("pageerror", e => errors.push(e.message));
+  if (gpc) await p.addInitScript(() => Object.defineProperty(navigator, "globalPrivacyControl", { value: true }));
+  if (gpcHeader) {
+    await p.setExtraHTTPHeaders({ "Sec-GPC": "1" });
+    await p.context().addCookies([{ url: origin, name: "bts_ads_v1", value: "allow" }]);
+  }
+  await p.route("**/*", route => {
+    const r = route.request();
+    if (r.url().startsWith(origin + "/")) {
+      if (r.url() === url) requests.push(r.postDataJSON());
+      return route.continue();
+    }
+    if (r.url().startsWith("https://calendly.com/")) return route.fulfill({ contentType: "text/html",
+      body: "<script>parent.postMessage({event:'calendly.event_type_viewed'},'*')</script>Fake scheduler" });
+    if (r.url().startsWith("https://connect.facebook.net/")) {
+      if (blocked) return route.abort();
+      if (broken) return route.fulfill({ contentType: "application/javascript",
+        body: 'window.fbq.callMethod = () => { throw new Error("SDK failed"); }' });
+      return route.fulfill({ contentType: "application/javascript",
+        body: "document.cookie='_fbp=fb.1.1777777777777.98765;Path=/'" });
+    }
+    return route.abort();
+  });
+  const res = await p.goto(origin + "/?" + query);
+  assert.doesNotMatch(await res.text(), /mock-capi|mock-calendar|TEST123/);
+  await p.frameLocator(".booking-frame").getByText("Fake scheduler").waitFor();
+  return p;
+}
+const queue = p => p.evaluate(() => window.fbq?.queue || []);
+const post = (body, headers = {}) => nativeFetch(url, {
+  method: "POST", body: JSON.stringify(body),
+  headers: { origin, "content-type": "application/json", ...headers },
+});
+try {
+  browser = await chromium.launch();
+  let page = await open();
+  assert.equal(await page.getByText("Ad preferences").count(), 0);
+  assert.equal((await post({})).status, 404);
+  await page.close();
+  process.env.META_PIXEL_ID = pixel;
+  for (const key of ["META_MEASUREMENT_ENABLED", "META_CAPI_TOKEN", "CALENDLY_API_TOKEN", "CALENDLY_BTS_EVENT_TYPE_ID"]) {
+    const value = process.env[key];
+    delete process.env[key];
+    assert.equal((await post({})).status, 404);
+    if (key === "CALENDLY_API_TOKEN") {
+      const response = await nativeFetch(origin);
+      assert.doesNotMatch(await response.text(), new RegExp(pixel));
+    }
+    process.env[key] = value;
+  }
+  console.log("PASS off switch and missing server settings disable both channels");
+  page = await open({ mobile: true });
+  assert.equal((await queue(page)).length, 0);
+  await page.getByRole("button", { name: "Decline" }).click();
+  await page.getByRole("button", { name: "Toggle menu" }).click();
+  await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
+  await page.locator("dialog[open]").waitFor();
+  await page.close();
+  for (const signal of [{ gpc: true }, { gpcHeader: true }]) {
+    page = await open(signal);
+    await page.getByRole("button", { name: "Ad preferences" }).click();
+    await page.getByText(/Global Privacy Control/).waitFor();
+    assert.equal((await queue(page)).length, 0);
+    assert.equal(requests.length, 0);
+    assert.equal(deliveries.length, 0);
+    await page.close();
+  }
+  console.log("PASS disabled / no opt-in / decline + mobile booking / browser and HTTP GPC");
+
+  page = await open();
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await until(() => deliveries.length === 1);
+  assert.equal(deliveries[0].event_name, "PageView");
+  const cookies = await page.context().cookies();
+  const id = cookies.find(c => c.name === "bts_mid").value;
+  const cookie = cookies.map(c => c.name + "=" + c.value).join("; ");
+  const init = (await queue(page)).find(([command]) => command === "init");
+  assert.deepEqual(init, ["init", pixel, { external_id: hash(id) }]);
+  await page.evaluate(() => {
+    const demo = document.querySelector('a[href="https://store.chefeventhub.com/"]');
+    demo.addEventListener("click", e => e.preventDefault());
+    demo.click();
+  });
+  const cta = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
+  await cta.click();
+  await page.getByRole("button", { name: "Close booking" }).click();
+  await cta.click();
+  const data = { event: "calendly.event_scheduled", payload: { invitee: { uri: invitee } } };
+  await page.evaluate(data => window.postMessage(data, "*"), data);
+  await until(() => deliveries.length === 3);
+  assert.equal(deliveries.some(e => e.event_name === "Schedule"), false);
+  const frame = page.frames().find(f => f.url().startsWith("https://calendly.com/"));
+  let release;
+  holdLookup = new Promise(resolve => { release = resolve; });
+  await frame.evaluate(data => {
+    parent.postMessage({ event: "calendly.date_and_time_selected" }, "*");
+    parent.postMessage({ event: data.event, payload: { invitee: { uri: "https://invalid.example/" } } }, "*");
+    const alternate = structuredClone(data);
+    alternate.payload.invitee.uri = data.payload.invitee.uri.replace("/scheduled_events/", "/api/v2/scheduled_events/");
+    parent.postMessage(alternate, "*");
+    parent.postMessage(data, "*");
+  }, data);
+  await until(() => lookups === 2);
+  assert.equal((await queue(page)).filter(x => x[1] === "Schedule").length, 0);
+  const pending = requests.find(r => r.name === "Schedule");
+  assert.equal((await post(pending, { cookie })).status, 409);
+  assert.equal(lookups, 2);
+  release();
+  holdLookup = null;
+  await until(() => deliveries.length === 5);
+  await until(async () => (await queue(page)).some(x => x[1] === "Schedule"));
+  console.log("PASS no premature conversion during Calendly lookup or concurrent duplicate");
+  const browserEvents = (await queue(page)).filter(([type]) => type.startsWith("track"));
+  assert.equal(browserEvents.length, 5);
+  assert.deepEqual(deliveries.map(e => e.event_name).sort(), ["BookingOpened", "DemoClicked", "PageView", "Schedule", "TimeSelected"]);
+  for (const e of deliveries) {
+    const match = browserEvents.filter(([, name, , opts]) => name === e.event_name && opts.eventID === e.event_id);
+    assert.equal(match.length, 1);
+    assert.equal(e.user_data.external_id, hash(id));
+    assert.match(e.user_data.fbc, /^fb\.1\.\d+\.AbC_test-42$/);
+    assert.equal(e.user_data.fbp, "fb.1.1777777777777.98765");
+    assert.equal(e.user_data.em, e.event_name === "Schedule" ? hash("test@example.com") : undefined);
+    assert.equal(e.event_source_url, origin + "/");
+    assert.doesNotMatch(JSON.stringify(e), /@|invitees|private|calendly\.com/);
+  }
+  const retried = attempts.filter(e => e.event_name === "TimeSelected");
+  assert.equal(retried.length, 2);
+  assert.equal(retried[0].event_id, retried[1].event_id);
+  assert.equal(requests.length, 6);
+  console.log("PASS five browser/server ID pairs, verified email hash, click attribution, single retry");
+
+  const schedule = requests.find(r => r.name === "Schedule");
+  assert.equal(schedule.invitee, invitee);
+  assert.equal(schedule.eventId, hash(invitee));
+  assert.equal((await post(schedule, { cookie })).status, 204);
+  assert.equal((await post(schedule)).status, 403);
+  assert.equal((await post(schedule, { cookie, origin: "https://other.example" })).status, 403);
+  assert.equal((await post(schedule, { cookie, "sec-gpc": "1" })).status, 403);
+  assert.equal((await post({ ...schedule, name: "Purchase" }, { cookie })).status, 400);
+  assert.equal((await post({ ...schedule, invitee: "https://invalid.example" }, { cookie })).status, 400);
+  validBooking = false;
+  const other = event + "/invitees/" + randomUUID();
+  assert.equal((await post({ name: "Schedule", invitee: other, eventId: hash(other) }, { cookie })).status, 400);
+  // Even a structurally valid callback from the correct iframe must pass
+  // server-side verification. Wait for the actual server rejection each time.
+  for (const invalid of [
+    { wrongType: true }, { status: "canceled" }, { rescheduled: true },
+    { old_invitee: "prior-invitee" }, { created_at: new Date(Date.now() - 20 * 60000).toISOString() },
+    { email: "" }, { event: event + "-other" }, { uri: event + "/invitees/" + randomUUID() },
+  ]) {
+    validBooking = !invalid.wrongType;
+    overrides = invalid;
+    const uri = event + "/invitees/" + randomUUID();
+    const response = page.waitForResponse(r => r.url() === url && r.request().postDataJSON().eventId === hash(uri));
+    await frame.evaluate(uri => parent.postMessage({ event: "calendly.event_scheduled", payload: { invitee: { uri } } }, "*"), uri);
+    assert.equal((await response).status(), 400);
+  }
+  assert.equal(deliveries.length, 5);
+  assert.equal((await queue(page)).filter(x => x[1] === "Schedule").length, 1);
+  console.log("PASS eight invalid Calendly booking cases rejected on both channels");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Ad preferences" }).click();
+  await Promise.all([page.waitForNavigation(), page.getByRole("button", { name: "Decline" }).click()]);
+  assert.equal((await page.context().cookies()).some(c => ["_fbp", "_fbc", "bts_mid"].includes(c.name)), false);
+  assert.equal((await queue(page)).length, 0);
+  await page.close();
+  console.log("PASS replay, malformed event, origin, consent, booking and withdrawal guards");
+  page = await open({ blocked: true });
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await until(() => deliveries.length === 6);
+  assert.equal(deliveries[5].user_data.fbp, undefined);
+  assert.deepEqual(errors, []);
+  console.log("PASS Pixel script unavailable, no fabricated fbp, no browser errors");
+  await page.close();
+  page = await open({ broken: true, query: "utm_source=organic" });
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await page.waitForFunction(() => !!window.fbq?.callMethod);
+  await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
+  await until(() => deliveries.length === 8);
+  assert.equal(deliveries[7].user_data.fbc, undefined);
+  assert.deepEqual(errors, []);
+  await page.close();
+  for (const query of ["email=test%40example.com", "utm_source=organic#access_token=private"]) {
+    page = await open({ query });
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await page.getByRole("button", { name: "Allow", exact: true }).waitFor({ state: "hidden" });
+    await wait(650);
+    assert.equal((await queue(page)).length, 0);
+    assert.equal(deliveries.length, 8);
+    await page.close();
+  }
+  assert.deepEqual(errors, []);
+  console.log("PASS broken SDK, no invented click, unexpected URL parameters and fragments suppressed");
+} finally {
+  await browser?.close();
+  global.fetch = nativeFetch;
+  server.close();
+}

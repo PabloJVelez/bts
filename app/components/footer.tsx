@@ -1,3 +1,4 @@
+import { AdPreferences } from "~/components/ad-preferences";
 import { DEMO_STOREFRONT_URL } from "~/lib/demo-storefront";
 import { legalNavItems } from "~/lib/legal-content";
 
@@ -44,6 +45,7 @@ export function Footer() {
           aria-label="Legal"
           className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-footer-foreground/60"
         >
+          <AdPreferences />
           {legalNavItems.map((item) => (
             <a
               key={item.href}

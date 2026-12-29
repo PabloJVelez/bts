@@ -223,7 +223,8 @@ export const legalPages: Record<LegalPageSlug, LegalPageContent> = {
       {
         title: "5. Sharing Information",
         body: [
-          "BTS shares information only as needed to operate the service, support chefs and event clients, process payments, host the site, send emails, provide analytics, prevent abuse, comply with law, or handle disputes.",
+          "BTS shares information only as needed to operate the service, support chefs and event clients, process payments, host the site, send emails, provide analytics, measure and improve ads with permission, prevent abuse, comply with law, or handle disputes.",
+          "On the BTS marketing site, if you allow ad measurement, we use the Meta Pixel and Conversions API to share visits, demo clicks, call scheduling activity, page URLs, browser details, IP address and cookie and click identifiers with Meta. For a verified call we may also send a one-way hash of the booking email from Calendly for matching. This measurement does not include chef client inquiries, menus, payment information or booking notes. You can decline or withdraw permission in Ad preferences in the footer. We honor Global Privacy Control.",
         ],
         bullets: [
           "Stripe for payment processing and connected-account flows",

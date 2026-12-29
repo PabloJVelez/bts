@@ -35,6 +35,12 @@ app.use(
   }),
 );
 app.use(express.static(clientDirectory));
+// Do not cache the per-request Global Privacy Control decision in HTML or loader data.
+app.use((_request, response, next) => {
+  response.vary("Sec-GPC");
+  response.setHeader("Cache-Control", "private, no-store");
+  next();
+});
 app.all("*", createRequestHandler({ build, mode: process.env.NODE_ENV }));
 
 const server = app.listen(port, host, () => {
