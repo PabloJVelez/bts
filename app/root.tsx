@@ -12,17 +12,14 @@ import { CalendlyBookingDialog } from "~/components/calendly-badge";
 
 export function loader({ request }: { request: Request }) {
   const config = publicMetaConfig();
-  return { ads: config ? { ...config, gpc: request.headers.get("sec-gpc") === "1" } : null };
+  const gpc = request.headers.get("sec-gpc") === "1";
+  return { ads: config, gpc };
 }
 
 export const links: LinksFunction = () => [
   {
     rel: "stylesheet",
     href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap",
-  },
-  {
-    rel: "preconnect",
-    href: "https://calendly.com",
   },
 ];
 

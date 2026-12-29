@@ -32,7 +32,7 @@ export function chooseAds(allow: boolean) {
       write(name, "", 0, ";Domain=" + location.hostname);
     }
     // Unload third-party code and discard the old match ID on withdrawal.
-    if (window.fbq) location.reload();
+    if (window.fbq || document.querySelector(".booking-frame")) location.reload();
   }
 }
 

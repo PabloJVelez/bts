@@ -15,6 +15,8 @@ Use the existing behindthesaute [business portfolio](https://business.facebook.c
 
 ## Coolify rollout (requires owner approval)
 
+Release the booking privacy changes with measurement still off. The calendar must not load on idle, including on legal pages. Without an ad decision, opening the dialog offers an explicit calendar-only choice that does not grant advertising consent. Decline and GPC offer an external link and email without an embedded frame. On the homepage, opted-in visitors can warm the scheduler on booking intent. External bookings are not measured. Confirm the privacy policy effective date against the actual publication date.
+
 1. Build with the existing Coolify Dockerfile settings. First release with META_MEASUREMENT_ENABLED=false. Check the homepage and scheduler, no Pixel requests, and a 404 for POST /api/meta-events. Do not submit a booking.
 2. Set these **runtime-only** variables on the BTS web service, not the builder, preview environment or client. Never put credentials in source, build args, VITE_ variables, logs or chat.
 
@@ -23,11 +25,13 @@ Use the existing behindthesaute [business portfolio](https://business.facebook.c
    - CALENDLY_BTS_EVENT_TYPE_ID from the active scheduling event type (pmltechpile/30min, not an appointment ID)
    - META_CAPI_TOKEN and CALENDLY_API_TOKEN as server secrets. A token in a separate gateway is not injected into the website. Limit Calendly access to the required scheduled event and invitee reads. Do not enable META_TEST_EVENT_CODE: it is rejected in production. Test codes do not isolate real events.
 
-3. In the running container, use `node scripts/meta-preflight.mjs` with the switch off. Exit 0 means the required settings are present and the public IDs match, **not** that either provider accepted the credentials. Errors name only the keys. Incorrect settings keep both channels disabled.
+3. Check Coolify's preview scope separately: new production entries can be mirrored even when preview deployments are disabled. In the newly deployed container, use `node scripts/meta-preflight.mjs` with the switch off. Exit 0 means the required settings are present and the public IDs match, **not** that either provider accepted the credentials. Errors name only the keys. Incorrect settings keep both channels disabled.
 4. Before enabling, review the privacy text and effective date. Rate-limit POST /api/meta-events at the edge; local replay and volume limits are per process. Exclude bodies, sensitive headers and provider responses from logs. Honor private/no-store for HTML and loader data. META_TRUST_CF_IP defaults off. Only enable after confirming direct origin access is blocked and the proxy overwrites CF-Connecting-IP. Never substitute a proxy IP.
 5. Enable only with separate authorization: set META_MEASUREMENT_ENABLED=true and restart/redeploy with the new runtime settings. Repeat preflight. Use a fresh browser to verify consent, denial, Global Privacy Control and withdrawal. To roll back, set the switch to false and restart all replicas. Verify a fresh page and disabled POST again. Previously open tabs must reload to unload the Pixel.
 
 ## Validation before any spend
+
+Cloudflare: verify the zone rate limit is enabled for the apex host, POST method and exact path `/api/meta-events` (20 requests per IP per data center in 10 seconds, 10-second block). Check the persisted expression before changing anything. Do not run burst checks while measurement is on. In a fresh browser verify no Calendly or Meta network contact on idle, hover or focus before consent, including on `/privacy`. A direct calendar visit is a third-party navigation, not permission for BTS to measure.
 
 Run `node --test scripts/meta-config.test.mjs` offline. To check the positive production path as well, supply only META_PIXEL_ID and CALENDLY_BTS_EVENT_TYPE_ID from the approved destinations. Never use production credentials for this test. Build with `npm run build`, then run `node scripts/meta-smoke.mjs` (loopback + synthetic providers, expected injected 503 retry). Use scripts/booking-smoke.mjs against a local build with AUDIT_URL set and tracking off to check actual Calendly rendering without submitting. No live tokens needed. The loopback fixture requires a non-BTS Pixel and a test code.
 

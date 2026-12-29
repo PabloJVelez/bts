@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { bookingSignal } from "~/lib/meta.client";
+import { useLocation, useRouteLoaderData } from "react-router";
+import type { loader } from "~/root";
+import { bookingSignal, preference } from "~/lib/meta.client";
 
 const CALENDLY_URL = "https://calendly.com/pmltechpile/30min";
 const PREPARE_EVENT = "bts:prepare-booking";
@@ -18,6 +20,9 @@ export function openCalendlyPopup() {
 
 /** One persistent scheduler, with an immediate, first-party loading/fallback UI. */
 export function CalendlyBookingDialog() {
+  const { ads, gpc } = useRouteLoaderData<typeof loader>("root")!;
+  const { pathname } = useLocation();
+  const [externalOnly, setExternalOnly] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [src, setSrc] = useState<string>();
@@ -25,12 +30,26 @@ export function CalendlyBookingDialog() {
   const [ready, setReady] = useState(false);
   const [slow, setSlow] = useState(false);
 
+  function loadCalendar() {
+    const url = new URL(CALENDLY_URL);
+    url.searchParams.set("embed_domain", window.location.hostname);
+    url.searchParams.set("embed_type", "Inline");
+    setSrc(url.toString());
+  }
+
   useEffect(() => {
+    // The cross-origin scheduler can start its own analytics before it is visible.
+    // A booking-only choice never writes an ad cookie or starts BTS measurement.
     const prepare = () => {
-      const url = new URL(CALENDLY_URL);
-      url.searchParams.set("embed_domain", window.location.hostname);
-      url.searchParams.set("embed_type", "Inline");
-      setSrc(url.toString());
+      const choice = preference();
+      const blocked = gpc || choice === "gpc" || choice === "deny";
+      setExternalOnly(blocked);
+      if (blocked) {
+        setSrc(undefined);
+        setReady(false);
+      } else if (pathname === "/" && ads?.origin === location.origin && choice === "allow") {
+        loadCalendar();
+      }
     };
     const show = () => { prepare(); setOpen(true); bookingSignal("BookingOpened"); };
     const onMessage = (event: MessageEvent) => {
@@ -47,30 +66,15 @@ export function CalendlyBookingDialog() {
     window.addEventListener(PREPARE_EVENT, prepare);
     window.addEventListener(OPEN_EVENT, show);
     window.addEventListener("message", onMessage);
-    // Start after initial page load and an idle opportunity so the scheduler
-    // does not compete with critical page downloads. Intent can start sooner.
-    let idle: number | undefined;
-    let started = false;
-    const start = () => {
-      if (started) return;
-      started = true;
-      if ("requestIdleCallback" in window) {
-        idle = window.requestIdleCallback(prepare, { timeout: 1000 });
-      } else {
-        prepare();
-      }
-    };
-    if (document.readyState === "complete") start();
-    else window.addEventListener("load", start, { once: true });
-
     return () => {
-      window.removeEventListener("load", start);
-      if (idle !== undefined) window.cancelIdleCallback(idle);
+      setSrc(undefined);
+      setReady(false);
+      setSlow(false);
       window.removeEventListener(PREPARE_EVENT, prepare);
       window.removeEventListener(OPEN_EVENT, show);
       window.removeEventListener("message", onMessage);
     };
-  }, []);
+  }, [ads?.origin, gpc, pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -81,15 +85,15 @@ export function CalendlyBookingDialog() {
   }, [open]);
 
   useEffect(() => {
-    if (!open || ready) return;
+    if (!open || !src || ready) return;
     const timer = window.setTimeout(() => setSlow(true), 8000);
     return () => window.clearTimeout(timer);
-  }, [open, ready]);
+  }, [open, src, ready]);
 
   return (
     <dialog
       ref={dialog}
-      className="booking-dialog"
+      className={src ? "booking-dialog" : "booking-dialog booking-choice"}
       aria-hidden={!open}
       inert={!open}
       aria-labelledby="booking-title"
@@ -100,16 +104,26 @@ export function CalendlyBookingDialog() {
         <div className="booking-header">
           <div>
             <h2 id="booking-title">Let’s talk about your booking page</h2>
-            {!ready && <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer">Open directly in Calendly ↗</a>}
+            {src && !ready && <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer">Open directly in Calendly ↗</a>}
           </div>
           <button type="button" autoFocus onClick={() => dialog.current?.close()} aria-label="Close booking">✕</button>
         </div>
-        {!ready && (
+        {!src && (
+          <div className="space-y-4 p-5">
+            <p>Choose a 30-minute call time with Calendly. Calendly may use cookies and load Meta and Google scripts. Your BTS ad choice won’t change.</p>
+            <div className="flex flex-wrap items-center gap-4">
+              {!externalOnly && <button type="button" className="rounded-lg bg-primary px-4 py-3 text-primary-foreground" onClick={loadCalendar}>Load Calendly here</button>}
+              <a className="underline" href={CALENDLY_URL} target="_blank" rel="noopener noreferrer">Open directly in Calendly ↗</a>
+            </div>
+            <p className="text-sm">Prefer not to use Calendly? <a className="underline" href="mailto:pmltechpile@gmail.com?subject=BTS%20call">Schedule by email</a>.</p>
+          </div>
+        )}
+        {src && !ready && (
           <p className="booking-status" role="status">
             {slow ? "Calendly is taking longer than usual. You can use the direct link above." : "Loading available times…"}
           </p>
         )}
-        {src && <iframe ref={frame} src={src} title="Schedule a call with Behind the Sauté" className="booking-frame" loading="eager" />}
+        {src && <iframe ref={frame} src={src} referrerPolicy="no-referrer" title="Schedule a call with Behind the Sauté" className="booking-frame" loading="eager" />}
       </div>
     </dialog>
   );

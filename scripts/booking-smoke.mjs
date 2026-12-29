@@ -8,18 +8,31 @@ try {
     const page = await browser.newPage({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
     page.setDefaultTimeout(30000);
     const errors = [];
+    const contacts = [];
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (/(^|\.)(facebook\.net|facebook\.com|fbcdn\.net|google-analytics\.com|googletagmanager\.com|doubleclick\.net)$/.test(url.hostname) || url.pathname === '/api/meta-events') {
+        contacts.push('tracking');
+        return route.abort();
+      }
+      if (url.hostname === 'calendly.com') contacts.push('scheduler');
+      return route.continue();
+    });
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base);
     await page.waitForFunction(() => document.querySelector('body')?.innerText.includes('Get My Booking Page Built'));
     if (mobile) await page.getByRole('button', { name: 'Toggle menu' }).click();
     const cta = page.getByRole('button', { name: 'Get My Booking Page Built', exact: true }).filter({ visible: true }).first();
     await cta.hover();
-    // The scheduler should start on intent, before the modal opens.
-    await page.waitForFunction(() => !!document.querySelector('.booking-frame')?.getAttribute('src'));
+    await page.waitForTimeout(1200);
+    assert.deepEqual(contacts, [], 'No external calendar or ad request on idle or hover');
+    assert.equal(await page.locator('.booking-frame').count(), 0);
     const start = Date.now();
     await cta.click();
     await page.locator('dialog[open]').waitFor();
     console.log(JSON.stringify({ mobile, modalMs: Date.now() - start }));
+    assert.deepEqual(contacts, [], 'No provider request until the visitor chooses Calendly');
+    await page.getByRole('button', { name: 'Load Calendly here' }).click();
     const frame = page.frameLocator('.booking-frame');
     await frame.getByText(mobile ? 'Select a Day' : 'Select a Date & Time', { exact: true }).waitFor({ timeout: 30000 });
     await page.locator('.booking-status').waitFor({ state: 'hidden', timeout: 10000 });
@@ -42,10 +55,11 @@ try {
     await page.close();
   }
   const page = await browser.newPage();
-  await page.route('https://calendly.com/**', route => route.abort());
+  await page.route('**/*', route => new URL(route.request().url()).origin === new URL(base).origin ? route.continue() : route.abort());
   await page.goto(base);
   await page.getByRole('button', { name: 'Get My Booking Page Built', exact: true }).first().click();
   await page.locator('dialog[open]').waitFor();
+  await page.getByRole('button', { name: 'Load Calendly here' }).click();
   assert.equal(await page.getByRole('link', { name: 'Open directly in Calendly' }).getAttribute('href'), 'https://calendly.com/pmltechpile/30min');
   await page.getByRole('status').filter({ hasText: 'taking longer' }).waitFor({ timeout: 12000 });
   await page.getByRole('button', { name: 'Close booking' }).click();

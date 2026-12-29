@@ -4,7 +4,7 @@ import type { loader } from "~/root";
 import { chooseAds, preference, startMeasurement } from "~/lib/meta.client";
 
 export function AdPreferences() {
-  const ads = useRouteLoaderData<typeof loader>("root")?.ads;
+  const { ads, gpc } = useRouteLoaderData<typeof loader>("root")!;
   const [choice, setChoice] = useState<string>();
   const [show, setShow] = useState(false);
   const [available, setAvailable] = useState(false);
@@ -15,13 +15,13 @@ export function AdPreferences() {
       return;
     }
     setAvailable(true);
-    const current = ads.gpc ? "gpc" : preference();
+    const current = gpc ? "gpc" : preference();
     setChoice(current);
     setShow(!current && location.pathname === "/");
-  }, [ads]);
+  }, [ads, gpc]);
   useEffect(() => {
-    if (available && ads && !ads.gpc && choice === "allow") return startMeasurement(ads.pixel);
-  }, [ads?.pixel, ads?.gpc, available, choice]);
+    if (available && ads && !gpc && choice === "allow") return startMeasurement(ads.pixel);
+  }, [ads?.pixel, gpc, available, choice]);
   if (!available) return null;
 
   function decide(allow: boolean) {
@@ -36,7 +36,7 @@ export function AdPreferences() {
         <p>Meta ad tracking is off because your browser signals Global Privacy Control.</p>
         <button type="button" className="mt-3 underline" onClick={() => setShow(false)}>Close</button>
       </> : <>
-        <p>May we share visits, demo clicks, scheduling activity, browser and click IDs, IP address and a hashed booking email with Meta to measure and improve ads? Booking works either way. Change your choice in Ad preferences. <a href="/privacy" className="underline">Privacy</a></p>
+        <p>May we share visits, demo clicks, scheduling activity, browser and click IDs, IP address and a hashed booking email with Meta to measure ads? If you allow, hovering over or focusing a booking button can load Calendly and its Meta and Google scripts. You can book either way. Change your choice in Ad preferences. <a href="/privacy" className="underline">Privacy</a></p>
         <div className="mt-3 flex gap-3">
           <button type="button" className="rounded-lg border px-4 py-2" onClick={() => decide(false)}>Decline</button>
           <button type="button" className="rounded-lg border px-4 py-2" onClick={() => decide(true)}>Allow</button>

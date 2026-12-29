@@ -26,6 +26,8 @@ Object.assign(process.env, {
   CALENDLY_BTS_EVENT_TYPE_ID: typeId, CALENDLY_API_TOKEN: "mock-calendar",
 });
 const deliveries = [], errors = [], attempts = [], requests = [];
+const schedulerRequests = [];
+const pixelRequests = [];
 const nativeFetch = global.fetch;
 let validBooking = true;
 let overrides = {};
@@ -80,9 +82,13 @@ async function open({ mobile = false, gpc = false, gpcHeader = false, blocked = 
       if (r.url() === url) requests.push(r.postDataJSON());
       return route.continue();
     }
-    if (r.url().startsWith("https://calendly.com/")) return route.fulfill({ contentType: "text/html",
-      body: "<script>parent.postMessage({event:'calendly.event_type_viewed'},'*')</script>Fake scheduler" });
+    if (r.url().startsWith("https://calendly.com/")) {
+      schedulerRequests.push(r.url());
+      return route.fulfill({ contentType: "text/html",
+        body: "<script>parent.postMessage({event:'calendly.event_type_viewed'},'*')</script>Fake scheduler" });
+    }
     if (r.url().startsWith("https://connect.facebook.net/")) {
+      pixelRequests.push(r.url());
       if (blocked) return route.abort();
       if (broken) return route.fulfill({ contentType: "application/javascript",
         body: 'window.fbq.callMethod = () => { throw new Error("SDK failed"); }' });
@@ -93,8 +99,17 @@ async function open({ mobile = false, gpc = false, gpcHeader = false, blocked = 
   });
   const res = await p.goto(origin + "/?" + query);
   assert.doesNotMatch(await res.text(), /mock-capi|mock-calendar|TEST123/);
-  await p.frameLocator(".booking-frame").getByText("Fake scheduler").waitFor();
+  await p.waitForFunction(() => document.readyState === "complete");
+  await p.evaluate(() => new Promise(resolve => requestIdleCallback(() => resolve(true))));
+  assert.equal(await p.locator(".booking-frame, link[href='https://calendly.com']").count(), 0);
   return p;
+}
+async function checkExternalOnly(page) {
+  await page.locator("dialog[open]").waitFor();
+  assert.equal(await page.locator(".booking-frame").count(), 0);
+  assert.equal(await page.getByText("Load Calendly here").count(), 0);
+  assert.equal(await page.getByRole("link", { name: /Open directly in Calendly/ }).getAttribute("href"), "https://calendly.com/pmltechpile/30min");
+  assert.match(await page.getByRole("link", { name: "Schedule by email" }).getAttribute("href"), /^mailto:/);
 }
 const queue = p => p.evaluate(() => window.fbq?.queue || []);
 const post = (body, headers = {}) => nativeFetch(url, {
@@ -106,6 +121,13 @@ try {
   let page = await open();
   assert.equal(await page.getByText("Ad preferences").count(), 0);
   assert.equal((await post({})).status, 404);
+  await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
+  await page.getByRole("button", { name: "Load Calendly here" }).waitFor();
+  assert.equal(schedulerRequests.length, 0);
+  await page.getByRole("button", { name: "Load Calendly here" }).click();
+  await page.frameLocator(".booking-frame").getByText("Fake scheduler").waitFor();
+  assert.equal(schedulerRequests.length, 1);
+  assert.equal((await page.context().cookies()).some(c => c.name === "bts_ads_v1"), false);
   await page.close();
   process.env.META_PIXEL_ID = pixel;
   for (const key of ["META_MEASUREMENT_ENABLED", "META_CAPI_TOKEN", "CALENDLY_API_TOKEN", "CALENDLY_BTS_EVENT_TYPE_ID"]) {
@@ -119,17 +141,37 @@ try {
     process.env[key] = value;
   }
   console.log("PASS off switch and missing server settings disable both channels");
+  page = await open();
+  await page.getByRole("button", { name: "Allow", exact: true }).waitFor();
+  const undecided = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
+  await undecided.hover();
+  await undecided.focus();
+  await undecided.click();
+  await page.getByRole("button", { name: "Load Calendly here" }).waitFor();
+  assert.equal(await page.locator(".booking-frame").count(), 0);
+  await page.close();
+  page = await open();
+  await page.goto(origin + "/privacy");
+  await page.getByRole("button", { name: "Ad preferences" }).waitFor();
+  await page.waitForTimeout(1100);
+  assert.equal(await page.locator(".booking-frame").count(), 0);
+  await page.close();
   page = await open({ mobile: true });
   assert.equal((await queue(page)).length, 0);
   await page.getByRole("button", { name: "Decline" }).click();
   await page.getByRole("button", { name: "Toggle menu" }).click();
   await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
-  await page.locator("dialog[open]").waitFor();
+  await checkExternalOnly(page);
   await page.close();
   for (const signal of [{ gpc: true }, { gpcHeader: true }]) {
     page = await open(signal);
     await page.getByRole("button", { name: "Ad preferences" }).click();
     await page.getByText(/Global Privacy Control/).waitFor();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
+    await checkExternalOnly(page);
+    assert.equal(schedulerRequests.length, 1, "Only the explicit booking-only load may reach Calendly");
+    assert.equal(pixelRequests.length, 0);
     assert.equal((await queue(page)).length, 0);
     assert.equal(requests.length, 0);
     assert.equal(deliveries.length, 0);
@@ -152,7 +194,10 @@ try {
     demo.click();
   });
   const cta = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
+  await cta.hover();
+  await page.waitForSelector(".booking-frame", { state: "attached" });
   await cta.click();
+  await page.frameLocator(".booking-frame").getByText("Fake scheduler").waitFor();
   await page.getByRole("button", { name: "Close booking" }).click();
   await cta.click();
   const data = { event: "calendly.event_scheduled", payload: { invitee: { uri: invitee } } };
@@ -232,6 +277,8 @@ try {
   await page.getByRole("button", { name: "Ad preferences" }).click();
   await Promise.all([page.waitForNavigation(), page.getByRole("button", { name: "Decline" }).click()]);
   assert.equal((await page.context().cookies()).some(c => ["_fbp", "_fbc", "bts_mid"].includes(c.name)), false);
+  await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
+  await checkExternalOnly(page);
   assert.equal((await queue(page)).length, 0);
   await page.close();
   console.log("PASS replay, malformed event, origin, consent, booking and withdrawal guards");

@@ -8,6 +8,11 @@ const browser = await chromium.launch();
 try {
   const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, hasTouch: mobile });
   const page = await context.newPage();
+  await context.route('**/*', route => {
+    const u = new URL(route.request().url());
+    return /(^|\.)(facebook\.com|facebook\.net|fbcdn\.net|googletagmanager\.com|google-analytics\.com|doubleclick\.net)$/.test(u.hostname) || u.pathname === '/api/meta-events'
+      ? route.abort() : route.continue();
+  });
   page.setDefaultTimeout(60000);
   // Full-page throttling, including first-party content and competing media.
   if (slow) {
@@ -30,7 +35,7 @@ try {
   await page.goto(base, { waitUntil: 'load' });
   await page.waitForTimeout(dwell);
   const beforeClick = { providerStart, availabilityAt };
-  if (process.env.EXPECT_PRELOAD === "1") assert(availabilityAt !== undefined, "Availability must load before any booking interaction");
+  assert.equal(providerStart, undefined, "No Calendly request before choosing the provider");
   assert.equal(await page.locator('dialog[open]').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.closest('dialog') !== null), false);
   if (mobile) await page.getByRole('button', { name: 'Toggle menu' }).tap();
@@ -39,6 +44,7 @@ try {
   if (mobile) await cta.tap(); else await cta.click();
   await page.locator('dialog[open]').waitFor();
   const dialogMs = Date.now() - click;
+  await page.getByRole('button', { name: 'Load Calendly here' }).click();
   const frame = page.frameLocator('.booking-frame');
   const date = frame.locator('button[aria-label$=" - Times available"]:not([disabled])').first();
   await date.waitFor();

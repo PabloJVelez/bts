@@ -103,7 +103,15 @@
   .booking-header { padding: 12px; }
 }
 
-/* A laid-out transparent frame lets Calendly fetch availability before opening.
+.booking-dialog.booking-choice {
+  width: min(500px, calc(100vw - 24px));
+  height: auto;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border-radius: 16px;
+}
+
+/* A laid-out transparent frame lets Calendly fetch availability after opt-in.
    display:none delays provider layout/availability; inert + aria-hidden keep
    this invisible closed dialog out of keyboard navigation and the accessibility tree. */
 .booking-dialog:not([open]) {
