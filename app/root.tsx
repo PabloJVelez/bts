@@ -13,7 +13,7 @@ import { CalendlyBookingDialog } from "~/components/calendly-badge";
 
 export function loader({ request }: { request: Request }) {
   const config = publicMetaConfig();
-  return { ads: config, policy: requestPolicy(request.headers) };
+  return { ads: config, policy: requestPolicy(request) };
 }
 
 export const links: LinksFunction = () => [

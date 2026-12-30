@@ -7,15 +7,23 @@ import { chromium } from "playwright";
 import express from "express";
 import { createRequestHandler } from "@react-router/express";
 import * as build from "../build/server/index.js";
+import { locationProof } from "../edge/privacy-worker.mjs";
 
 // Model the source of trusted headers only at the test server, never in browser data.
 const edgeKey = "a".repeat(64);
-const trusted = { "cf-ipcountry": "US", "cf-region-code": "TX", "x-bts-edge-auth": edgeKey };
-let edgeHeaders = {};
+const trusted = { cf: { country: "US", regionCode: "TX" }, secret: edgeKey };
+let edge = {};
 const app = express();
-app.use((req, _res, next) => {
-  Object.assign(req.headers, edgeHeaders);
-  next();
+app.use(async (req, _res, next) => {
+  try {
+    const proof = await locationProof({
+      cf: edge.cf, method: req.method, url: "https://behindthesaute.com" + req.originalUrl,
+      headers: new Headers(req.headers),
+    }, edge.secret);
+    delete req.headers["x-bts-geo"];
+    if (proof) req.headers["x-bts-geo"] = proof;
+    next();
+  } catch (err) { next(err); }
 });
 app.use(express.static("build/client"));
 app.all("*", createRequestHandler({ build, mode: "production" }));
@@ -108,7 +116,7 @@ async function open({ mobile = false, gpc = false, gpcHeader = false, saved = fa
   });
   const res = await p.goto(origin + "/?" + query);
   const html = await res.text();
-  assert.doesNotMatch(html, /mock-capi|mock-calendar|TEST123|x-bts-edge-auth|US-TX/);
+  assert.doesNotMatch(html, /mock-capi|mock-calendar|TEST123|x-bts-edge-auth|x-bts-geo|US-TX/);
   assert.equal(html.includes(edgeKey), false);
   await p.waitForFunction(() => document.readyState === "complete");
   await p.evaluate(() => new Promise(resolve => requestIdleCallback(() => resolve(true))));
@@ -192,6 +200,7 @@ try {
   await page.goto(origin + "/privacy");
   await choices(page).waitFor();
   await page.getByText(/Meta ad measurement is off unless/).waitFor();
+  await page.getByText(/Meta may combine this information/).waitFor();
   await openChoices(page);
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForTimeout(1100);
@@ -391,7 +400,7 @@ try {
   // No real location data, edge key or provider settings are used.
   process.env.META_PRIVACY_MODE = "regional";
   process.env.META_PRIVACY_EDGE_KEY = edgeKey;
-  edgeHeaders = trusted;
+  edge = trusted;
   async function expectOff(options, message) {
     const initial = activity();
     const p = await open(options);
@@ -412,12 +421,12 @@ try {
   const off = "Meta ad measurement is off.";
   await expectOff({}, off);
   process.env.META_OPT_OUT_REGIONS = "US-TX";
-  for (edgeHeaders of [{}, { ...trusted, "cf-region-code": "WA" }, { ...trusted, "x-bts-edge-auth": "c".repeat(64) }]) {
+  for (edge of [{}, { ...trusted, cf: { country: "US", regionCode: "WA" } }, { ...trusted, secret: "c".repeat(64) }]) {
     await expectOff({}, off);
   }
   console.log("PASS empty approval list, missing edge, unapproved region and bad edge key all require opt-in");
 
-  edgeHeaders = trusted;
+  edge = trusted;
   before = deliveries.length;
   page = await open();
   await expectPair(page, before);
@@ -427,6 +436,7 @@ try {
   assert.match(regionCookie, /bts_mid=/);
   const dialog = await openChoices(page);
   await dialog.getByText(/Measurement is on by default in your region/).waitFor();
+  await dialog.getByText(/target and deliver ads/).waitFor();
   await page.keyboard.press("Escape");
   const regionCTA = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
   const calendarCount = schedulerRequests.length;
@@ -442,9 +452,9 @@ try {
 
   // Neither a client claim nor a stale page can override the current server policy.
   const fake = { name: "PageView", eventId: randomUUID(), regional: true };
-  edgeHeaders = {};
+  edge = {};
   assert.equal((await post(fake, { cookie: regionCookie })).status, 403);
-  edgeHeaders = trusted;
+  edge = trusted;
   assert.equal((await post(fake, { cookie: regionCookie, "sec-gpc": "1" })).status, 403);
   assert.equal((await post(fake, { cookie: regionCookie + "; bts_ads_v1=deny" })).status, 403);
   validBooking = true;

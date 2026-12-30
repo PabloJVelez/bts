@@ -51,7 +51,7 @@ export function AdPreferences() {
         type="button"
         aria-haspopup="dialog"
         onClick={openChoices}
-        className="cursor-pointer text-footer-foreground underline underline-offset-4 hover:text-primary"
+        className="cursor-pointer text-sm font-medium text-footer-foreground underline underline-offset-4 hover:text-primary"
       >
         Privacy Choices
       </button>
@@ -73,7 +73,10 @@ export function AdPreferences() {
               <p className="mt-2">Measurement is on by default in your region. Select Decline to opt out.</p>
             )}
             <p className="mt-2">
-              When on, we share visits, demo clicks, scheduling activity, page URLs, browser and click IDs and IP address with Meta to measure ads.
+              When on, we share visits, demo clicks, scheduling activity, page URLs, browser and click IDs and IP address with Meta.
+              Meta can use this information to measure, target and deliver ads. Select Decline to stop future sharing by BTS on this browser.
+            </p>
+            <p className="mt-2">
               Only if you choose Allow may we share a hashed booking email and load Calendly’s Meta and Google scripts on hover or focus.
             </p>
             <p className="mt-2">You can book either way and change your choice here anytime.</p>

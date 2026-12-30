@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "node:process";
 
 // Supported identifiers, NOT an approval list. Countries and wildcards are never eligible.
@@ -22,23 +22,27 @@ export function regionalConfig(settings = env) {
 }
 
 /**
- * The trusted edge must overwrite the marker AND both geo headers, not forward
- * client input. This gate is separate from forwarding an IP address to Meta.
- * Only two booleans may leave the server. Never return a location or secret.
- * @param {Headers} headers
+ * Recheck at the origin on both document loads and relay calls. Only the
+ * decision leaves the server; the proof is neither a cookie nor consent.
+ * @param {Request} request
  */
-export function requestPolicy(headers, settings = env) {
-  const signal = headers.get("sec-gpc");
+export function requestPolicy(request, settings = env, now = Date.now()) {
+  const signal = request.headers.get("sec-gpc");
   if (signal !== null && signal !== "0") return { gpc: true, regional: false };
-  const { approved } = regionalConfig(settings);
   const strict = { gpc: false, regional: false };
-  if (!approved.length || headers.get("cf-ipcountry") !== "US") return strict;
-  const region = headers.get("cf-region-code");
-  if (!region || !approved.includes("US-" + region)) return strict;
-  const marker = headers.get("x-bts-edge-auth");
-  if (!marker || !/^[a-f0-9]{64}$/.test(marker)) return strict;
-  return {
-    gpc: false,
-    regional: timingSafeEqual(Buffer.from(marker), Buffer.from(settings.META_PRIVACY_EDGE_KEY)),
-  };
+  const { approved } = regionalConfig(settings);
+  if (!approved.length) return strict;
+  const proof = request.headers.get("x-bts-geo") || "";
+  const parts = /^(v1\.(US-[A-Z]{2})\.(\d{10}))\.([a-f0-9]{64})$/.exec(proof);
+  if (!parts || !approved.includes(parts[2])) return strict;
+  const age = Math.floor(now / 1000) - Number(parts[3]);
+  if (age < -5 || age > 30) return strict;
+  const site = "https://behindthesaute.com";
+  const url = new URL(request.url);
+  // TLS terminates at the reverse proxy. Match the exact host without trusting
+  // forwarded protocol or IP headers. Only the synthetic test site uses loopback.
+  if (url.host !== "behindthesaute.com" && !(url.origin === settings.META_SITE_ORIGIN && /^http:\/\/127\.0\.0\.1:\d+$/.test(url.origin))) return strict;
+  const payload = [site, request.method, url.pathname, parts[1]].join("\n");
+  const expected = createHmac("sha256", Buffer.from(settings.META_PRIVACY_EDGE_KEY, "hex")).update(payload).digest();
+  return { gpc: false, regional: timingSafeEqual(expected, Buffer.from(parts[4], "hex")) };
 }

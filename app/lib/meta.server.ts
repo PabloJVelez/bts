@@ -58,7 +58,7 @@ export async function receiveMetaEvent(request: Request) {
   const ua = headers.get("user-agent");
   if (!config) return 404;
   // Re-evaluate the current request. A client cannot assert its own regional status.
-  const decision = adDecision(requestPolicy(headers), cookies);
+  const decision = adDecision(requestPolicy(request), cookies);
   if (headers.get("origin") !== config.origin || !permitsMeasurement(decision) ||
       !id || !uuid.test(id) || !ua) return 403;
   const size = Number(headers.get("content-length"));
