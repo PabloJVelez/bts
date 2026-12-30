@@ -1,5 +1,6 @@
 import { ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouteLoaderData } from "react-router";
 import type { loader } from "~/root";
 import { permitsMeasurement, type AdDecision } from "~/lib/privacy-policy.js";
@@ -39,6 +40,10 @@ export function AdPreferences() {
 
   if (!available) return null;
 
+  // Homepage only. Reuse the footer's live preference and withdrawal handler,
+  // not a second measurement instance or a second copy of consent state.
+  const notice = choice === "regional" ? document.getElementById("regional-ad-notice") : null;
+
   function openChoices() {
     setExpanded(false);
     setChoice(preference(policy));
@@ -57,6 +62,15 @@ export function AdPreferences() {
 
   return (
     <>
+      {notice && createPortal(
+        <p className="mt-3 text-sm leading-6 text-foreground">
+          We share activity with <a href={adPrivacyHref} className="underline underline-offset-4">Meta for ads</a>.{" "}
+          <button type="button" onClick={() => decide(false)} className="inline-flex min-h-9 cursor-pointer items-center font-medium underline underline-offset-4">
+            Opt out
+          </button>
+        </p>,
+        notice,
+      )}
       {enabled && (
         <a href={adPrivacyHref} className="text-sm font-medium text-footer-foreground underline underline-offset-4 hover:text-primary">
           Meta ad sharing

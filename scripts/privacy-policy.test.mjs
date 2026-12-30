@@ -56,7 +56,7 @@ test("the Texas invitation requires a verified location and never grants permiss
   assert.deepEqual(privacyPresentation(request(edge), { ...preview, ...fixture }, now), { policy: regional, simpleChoice: false });
 });
 
-test("each layout subset is isolated and does not change measurement in any state or DC", async () => {
+test("default-on and layout lists are independent across every state and DC", async () => {
   const regions = ("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT " +
     "NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WI WV WY").split(" ");
   assert.equal(new Set(regions).size, 51);
@@ -65,6 +65,18 @@ test("each layout subset is isolated and does not change measurement in any stat
     const header = await signed({ ...cf, regionCode });
     assert.ok(header, regionCode);
     const req = request({ "x-bts-geo": header });
+    const settings = { ...base, META_PRIVACY_MODE: "regional", META_OPT_OUT_REGIONS: "US-TX,US-MN,US-NE" };
+    const eligible = ["TX", "MN", "NE"].includes(regionCode);
+    for (const event of [req, request({}, "/api/meta-events", "POST")]) {
+      if (event !== req) event.headers.set("x-bts-geo", await signed({ ...cf, regionCode }, key, event));
+      const view = privacyPresentation(event, settings, now);
+      assert.deepEqual(view, { policy: eligible ? regional : strict, simpleChoice: false }, regionCode);
+      assert.equal(adDecision(view.policy, "", now), eligible ? "regional" : "pending");
+      assert.equal(adDecision(view.policy, deny, now), "deny");
+      const gpc = new Request(event);
+      gpc.headers.set("sec-gpc", "1");
+      assert.equal(adDecision(requestPolicy(gpc, settings, now), allow, now), "gpc");
+    }
     for (const flag of ["", "US-TX", "US-MN", "US-NE", "US-MN,US-TX", "US-TX,US-NE", "US-MN,US-NE", "US-TX,US-MN,US-NE"]) {
       const view = privacyPresentation(req, { ...base, META_SIMPLE_CHOICE_REGIONS: flag }, now);
       assert.deepEqual(view, { policy: strict, simpleChoice: flag.split(",").includes("US-" + regionCode) }, regionCode);

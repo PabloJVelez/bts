@@ -70,6 +70,7 @@ export function Hero() {
                 </a>
                 . It shows the exact menu, request, approval, and payment path.
               </p>
+              <div id="regional-ad-notice" />
             </FadeInUp>
           </div>
 

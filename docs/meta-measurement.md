@@ -24,7 +24,21 @@ There is no automatic banner or booking consent prompt. The footer **Privacy Cho
 
 The first-party `bts_ads` cookie stores `v2.allow.<epoch-ms>` or `v2.deny.<epoch-ms>` for up to 180 days, only on a visitor action. Existing `bts_ads_v1` choices work until their original expiry or replacement. Invalid, stale or conflicting records fail closed. This is a per-browser preference, not a server-side consent ledger. A cleared or expired cookie leaves no remembered choice. Withdrawal removes matching cookies and reloads if needed to unload third-party code; it cannot recall events already sent.
 
-**Safe staging settings** (runtime only, no regions approved):
+### Regional decision, 2026-12-30 UTC
+
+The operator requested automatic measurement where permitted, superseding the earlier layout-only decision. Limit this release to the three reviewed states below. Runtime only on the BTS production apex: `META_PRIVACY_MODE=regional`, `META_OPT_OUT_REGIONS=US-TX,US-MN,US-NE`, `BTS_REQUIRE_EDGE=true`. Leave the simplified layout unset and the fallback opt-in. Require preflight counts 3 and 0 respectively. The homepage puts a direct disclosure and one-click Opt out near the first booking CTA for regional defaults. The footer still offers Decline. Changing the regional list never converts a default into an affirmative choice.
+
+Basis: the operator confirmed SBA small-business status including affiliates. Each state's small-business exception retains the restriction on selling sensitive data without prior consent:
+
+- [Texas §541.002(a)(3) and §541.107](https://tcss.legis.texas.gov/resources/BC/htm/BC.541.htm)
+- Minnesota [§325M.12 subd. 2(a)(19)](https://www.revisor.mn.gov/statutes/cite/325M.12) and [§325M.17](https://www.revisor.mn.gov/statutes/cite/325M.17)
+- Nebraska [§87-1103](https://nebraskalegislature.gov/laws/statutes.php?statute=87-1103) (federal act as of Jan 1, 2024) and [§87-1118](https://nebraskalegislature.gov/laws/statutes.php?statute=87-1118)
+
+Treat sharing as potentially targeted advertising and a sale, not just anonymous analytics. Do not rely on a B2B exclusion or Meta acting solely as a processor. No Limited Data Use claim or change on either channel. [Meta terms](https://www.facebook.com/legal/technology_terms) and [state terms](https://www.facebook.com/legal/terms/state-specific) require prominent disclosure and applicable permissions. See /privacy#ad-privacy. No sensitive, child or private client data, booking answers or email matching under regional defaults. Keep campaign values and referring URLs free of personal data. The signed state is a network hint, not proof of residence or age. Benefits are attribution and fewer unknown outcomes; risks include cross-site matching, misclassification and irreversible disclosure before withdrawal. Use opt-in if eligibility, terms, campaign content or audience changes. This is an operational assessment, not a legal certification.
+
+Rollback: return to opt-in mode, unset the automatic list and restore only the previous layout setting below, then redeploy. Confirm counts 0 and 3, untouched signed origin, no first-visit events and functioning opt-out. For a live calendar check on a network known to match, use `EXPECT_REGIONAL_ADS=true` with booking-smoke.mjs to intercept PageView and BookingOpened, not send them.
+
+**Safe staging settings** (runtime only, no regions enabled):
 
 ```dotenv
 META_PRIVACY_MODE=regional

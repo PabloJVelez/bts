@@ -427,6 +427,7 @@ try {
     const p = await open(options);
     await choices(p).waitFor();
     assert.equal(await adDisclosure(p).count(), 0);
+    assert.equal(await p.getByRole("button", { name: "Opt out", exact: true }).count(), 0);
     const dialog = await openChoices(p);
     await dialog.getByText(message).waitFor();
     await p.keyboard.press("Escape");
@@ -443,7 +444,7 @@ try {
   }
   const off = /^Tracking off$/;
   await expectOff({}, off);
-  process.env.META_OPT_OUT_REGIONS = "US-TX";
+  process.env.META_OPT_OUT_REGIONS = "US-TX,US-MN,US-NE";
   for (edge of [{}, { ...trusted, cf: { country: "US", regionCode: "WA" } }, { ...trusted, secret: "c".repeat(64) }]) {
     await expectOff({}, off);
   }
@@ -527,6 +528,29 @@ try {
   await expectOff({ storageState: savedDeny }, off);
   assert.equal(deliveries.length, before + 1);
   console.log("PASS mobile opt-out clears identifiers, blocks the relay and persists across visits in an eligible region");
+
+  for (const regionCode of ["TX", "MN", "NE"]) {
+    edge = { ...trusted, cf: { country: "US", regionCode } };
+    before = deliveries.length;
+    page = await open({ mobile: regionCode !== "MN" });
+    await expectPair(page, before);
+    assert.equal((await page.context().cookies()).some(isChoice), false);
+    const notice = page.locator("#regional-ad-notice");
+    assert.equal(await notice.getByRole("link", { name: "Meta for ads" }).getAttribute("href"), "/privacy#ad-privacy");
+    const stop = notice.getByRole("button", { name: "Opt out" });
+    await Promise.all([page.waitForNavigation(), stop.click()]);
+    await choices(page).waitFor();
+    await wait(350);
+    assert.equal(await stop.count(), 0);
+    const cookies = await page.context().cookies();
+    assert.match(cookies.find(isChoice).value, /^v2\.deny\./);
+    assert.equal(cookies.some(c => ["_fbp", "_fbc", "bts_mid"].includes(c.name)), false);
+    assert.equal((await queue(page)).length, 0);
+    assert.equal(deliveries.length, before + 1);
+    await page.close();
+    console.log("PASS", regionCode, "default pair, inline notice, one-click withdrawal and clean reload");
+  }
+  edge = trusted;
 
   const initial = activity();
   process.env.META_MEASUREMENT_ENABLED = "false";

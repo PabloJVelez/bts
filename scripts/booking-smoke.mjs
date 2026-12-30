@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const base = process.env.AUDIT_URL || 'http://127.0.0.1:3105';
+const regional = process.env.EXPECT_REGIONAL_ADS === 'true';
 const browser = await chromium.launch();
 try {
   for (const mobile of [false, true]) {
@@ -9,8 +10,16 @@ try {
     page.setDefaultTimeout(30000);
     const errors = [];
     const contacts = [];
+    const events = [];
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
+      if (regional && url.origin === new URL(base).origin && url.pathname === '/api/meta-events') {
+        events.push(route.request().postDataJSON().name);
+        return route.fulfill({ status: 204 });
+      }
+      if (regional && url.href === 'https://connect.facebook.net/en_US/fbevents.js') {
+        return route.fulfill({ contentType: 'application/javascript', body: '' });
+      }
       if (/(^|\.)(facebook\.net|facebook\.com|fbcdn\.net|google-analytics\.com|googletagmanager\.com|doubleclick\.net)$/.test(url.hostname) || url.pathname === '/api/meta-events') {
         contacts.push('tracking');
         return route.abort();
@@ -26,6 +35,7 @@ try {
     await cta.hover();
     await page.waitForTimeout(1200);
     assert.deepEqual(contacts, [], 'No external calendar or ad request on idle or hover');
+    assert.deepEqual(events, regional ? ['PageView'] : []);
     assert.equal(await page.locator('.booking-frame').count(), 0);
     const start = Date.now();
     await cta.click();
@@ -47,6 +57,7 @@ try {
     await cta.click();
     await page.locator('dialog[open]').waitFor();
     assert(page.frames().includes(originalFrame), 'Reopening should retain the loaded scheduler');
+    assert.deepEqual(events, regional ? ['PageView', 'BookingOpened'] : []);
     assert.equal(await page.getByRole('link', { name: 'Open directly in Calendly' }).count(), 0, 'Retained scheduler should keep the fallback hidden');
     await page.keyboard.press('Escape');
     await page.locator('dialog[open]').waitFor({ state: 'hidden' });
@@ -55,7 +66,11 @@ try {
     await page.close();
   }
   const page = await browser.newPage();
-  await page.route('**/*', route => new URL(route.request().url()).origin === new URL(base).origin ? route.continue() : route.abort());
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return url.origin === new URL(base).origin && route.request().method() === 'GET' && url.pathname !== '/api/meta-events'
+      ? route.continue() : route.abort();
+  });
   await page.goto(base);
   await page.getByRole('button', { name: 'Get My Booking Page Built', exact: true }).first().click();
   await page.locator('dialog[open]').waitFor();
