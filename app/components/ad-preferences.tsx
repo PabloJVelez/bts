@@ -1,3 +1,4 @@
+import { ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import type { loader } from "~/root";
@@ -8,6 +9,7 @@ export function AdPreferences() {
   const { ads, policy } = useRouteLoaderData<typeof loader>("root") ?? { ads: null, policy: { gpc: true, regional: false } };
   const dialog = useRef<HTMLDialogElement>(null);
   const [choice, setChoice] = useState<AdDecision>();
+  const [expanded, setExpanded] = useState(false);
   const [available, setAvailable] = useState(false);
   const enabled = permitsMeasurement(choice);
 
@@ -31,6 +33,7 @@ export function AdPreferences() {
   if (!available) return null;
 
   function openChoices() {
+    setExpanded(false);
     setChoice(preference(policy));
     dialog.current?.showModal();
   }
@@ -58,36 +61,53 @@ export function AdPreferences() {
       <dialog
         ref={dialog}
         aria-labelledby="privacy-choices-title"
-        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl bg-background p-6 text-left text-sm leading-relaxed text-foreground shadow-xl backdrop:bg-black/50"
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-background p-5 text-left text-sm leading-relaxed text-foreground shadow-xl backdrop:bg-black/50"
       >
-        <div className="flex items-center justify-between gap-4">
+        <div className="-mt-2 flex items-center justify-between gap-2">
           <h2 id="privacy-choices-title" className="font-serif text-2xl font-semibold">Privacy Choices</h2>
-          <button type="button" className="min-h-11 cursor-pointer underline underline-offset-4" onClick={() => dialog.current?.close()}>Close</button>
+          <button type="button" aria-label="Close" className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-secondary" onClick={() => dialog.current?.close()}>
+            <X aria-hidden="true" size={18} />
+          </button>
         </div>
         {choice === "gpc" ? (
-          <p className="mt-3">Meta ad measurement is off because your browser signals Global Privacy Control. You can still book a call.</p>
+          <p className="mt-1 text-balance">Global Privacy Control keeps Meta ad tracking off.</p>
         ) : (
-          <>
-            <p className="mt-3 font-semibold">Meta ad measurement is {enabled ? "on" : "off"}.</p>
-            {choice === "regional" && (
-              <p className="mt-2">Measurement is on by default in your region. Select Decline to opt out.</p>
-            )}
-            <p className="mt-2">
-              When on, we share visits, demo clicks, scheduling activity, page URLs, browser and click IDs and IP address with Meta.
-              Meta can use this information to measure, target and deliver ads. Select Decline to stop future sharing by BTS on this browser.
-            </p>
-            <p className="mt-2">
-              Only if you choose Allow may we share a hashed booking email and load Calendly’s Meta and Google scripts on hover or focus.
-            </p>
-            <p className="mt-2">You can book either way and change your choice here anytime.</p>
-          </>
+          <p className="mt-1 text-balance">
+            {enabled
+              ? "Meta can use your activity to measure and target ads."
+              : "Share your activity with Meta to measure and target ads?"}
+          </p>
         )}
-        <a href="/privacy" className="mt-3 inline-block underline underline-offset-4">Privacy Policy</a>
+        {choice === "regional" && (
+          <p className="mt-2">On by default in your region. Decline to opt out.</p>
+        )}
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 text-xs">
+          {choice !== "gpc" && (
+            <button
+              type="button"
+              className="flex min-h-11 cursor-pointer items-center gap-1 hover:underline"
+              aria-expanded={expanded}
+              aria-controls="privacy-choices-details"
+              onClick={() => setExpanded(!expanded)}
+            >
+              Details <ChevronDown aria-hidden="true" size={14} className={expanded ? "rotate-180" : ""} />
+            </button>
+          )}
+          <a href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4">Privacy Policy</a>
+          {choice !== "gpc" && <span className="ml-auto text-muted-foreground">Tracking {enabled ? "on" : "off"}</span>}
+        </div>
         {choice !== "gpc" && (
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <button className="min-h-11 cursor-pointer rounded-lg border border-foreground/40 hover:bg-secondary" type="button" onClick={() => decide(false)}>Decline</button>
-            <button className="min-h-11 cursor-pointer rounded-lg border border-foreground/40 hover:bg-secondary" type="button" onClick={() => decide(true)}>Allow</button>
-          </div>
+          <>
+            <div id="privacy-choices-details" hidden={!expanded} className="mb-4 space-y-2 text-sm">
+              <p>When tracking is on, Meta receives page URLs, visits, clicks, booking activity, your IP address, and browser and click IDs.</p>
+              <p>Allow also lets us send Meta a hashed booking email and load Calendly’s Meta and Google scripts on booking button hover or focus.</p>
+              <p>Decline stops future sharing on this browser. You can book either way.</p>
+            </div>
+            <div className="mt-1 grid grid-cols-2 gap-3">
+              <button className="min-h-11 cursor-pointer rounded-lg border border-foreground/40 hover:bg-secondary" type="button" onClick={() => decide(false)}>Decline</button>
+              <button className="min-h-11 cursor-pointer rounded-lg border border-foreground/40 hover:bg-secondary" type="button" onClick={() => decide(true)}>Allow</button>
+            </div>
+          </>
         )}
       </dialog>
     </>

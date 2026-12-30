@@ -210,7 +210,25 @@ try {
   assert.equal((await queue(page)).length, 0);
   await choices(page).waitFor();
   assert.equal(await page.getByRole("button", { name: "Decline" }).count(), 0);
+  const compact = await openChoices(page);
+  const details = compact.getByRole("button", { name: "Details" });
+  const disclosure = compact.getByText(/hashed booking email/);
+  await compact.getByText("Share your activity with Meta to measure and target ads?").waitFor();
+  await compact.getByText("Tracking off", { exact: true }).waitFor();
+  assert.equal(await details.getAttribute("aria-expanded"), "false");
+  assert.equal(await disclosure.isVisible(), false);
+  assert.ok((await compact.boundingBox()).height < 300);
+  await details.click();
+  await disclosure.waitFor();
+  assert.equal(await details.getAttribute("aria-expanded"), "true");
+  await compact.getByText(/You can book either way/).waitFor();
+  await page.keyboard.press("Escape");
   await openChoices(page);
+  assert.equal(await disclosure.isVisible(), false);
+  assert.equal((await page.context().cookies()).some(isChoice), false);
+  assert.equal(pixelRequests.length, 0);
+  assert.equal(requests.length, 0);
+  console.log("PASS compact choices, accessible details and no consent from disclosure");
   await page.getByRole("button", { name: "Decline" }).click();
   assert.match((await page.context().cookies()).find(c => c.name === "bts_ads")?.value ?? "", /^v2\.deny\.\d{13}$/);
   await page.reload();
@@ -371,7 +389,7 @@ try {
   assert.equal(deliveries[8].event_name, "PageView");
   assert.equal(await privacyDialog(page).count(), 0);
   await openChoices(page);
-  await privacyDialog(page).getByText("Meta ad measurement is on.").waitFor();
+  await privacyDialog(page).getByText("Tracking on").waitFor();
   await page.keyboard.press("Escape");
   await wait(650);
   assert.equal(deliveries.length, 9);
@@ -418,7 +436,7 @@ try {
     assert.deepEqual(activity(), initial);
     await p.close();
   }
-  const off = "Meta ad measurement is off.";
+  const off = "Tracking off";
   await expectOff({}, off);
   process.env.META_OPT_OUT_REGIONS = "US-TX";
   for (edge of [{}, { ...trusted, cf: { country: "US", regionCode: "WA" } }, { ...trusted, secret: "c".repeat(64) }]) {
@@ -435,8 +453,8 @@ try {
   const regionCookie = regionCookies.map(c => c.name + "=" + c.value).join("; ");
   assert.match(regionCookie, /bts_mid=/);
   const dialog = await openChoices(page);
-  await dialog.getByText(/Measurement is on by default in your region/).waitFor();
-  await dialog.getByText(/target and deliver ads/).waitFor();
+  await dialog.getByText(/On by default in your region/).waitFor();
+  await dialog.getByText(/measure and target ads/).waitFor();
   await page.keyboard.press("Escape");
   const regionCTA = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
   const calendarCount = schedulerRequests.length;
