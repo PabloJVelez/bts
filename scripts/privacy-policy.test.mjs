@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker, { locationProof } from "../edge/privacy-worker.mjs";
 import { adDecision, choiceDays, choiceRecord, permitsMeasurement } from "../app/lib/privacy-policy.js";
-import { regionalConfig, requestPolicy } from "../app/lib/privacy-region.server.js";
+import { privacyPresentation, regionalConfig, requestPolicy } from "../app/lib/privacy-region.server.js";
 
 const key = "b".repeat(64);
 const site = "https://behindthesaute.com";
@@ -34,6 +34,26 @@ test("opt-in is the default, including regional mode with no approved regions", 
   assert.equal(adDecision(strict, ""), "pending");
   assert.equal(permitsMeasurement("pending"), false);
   assert.equal(permitsMeasurement(undefined), false);
+});
+
+test("the Texas invitation requires a verified location and never grants permission", async () => {
+  const preview = {
+    META_SIMPLE_CHOICE_REGION: "US-TX", META_PRIVACY_EDGE_KEY: key, BTS_REQUIRE_EDGE: "true",
+  };
+  assert.deepEqual(privacyPresentation(request(edge), preview, now), { policy: strict, simpleChoice: true });
+  for (const req of [
+    request(), request({ "cf-region-code": "TX" }), request(edge, "/privacy"),
+    request({ "x-bts-geo": await signed({ ...cf, regionCode: "CA" }) }),
+    request({ "x-bts-geo": await signed(cf, "c".repeat(64)) }),
+  ]) assert.deepEqual(privacyPresentation(req, preview, now), { policy: strict, simpleChoice: false });
+  assert.equal(privacyPresentation(request(edge), preview, now + 31000).simpleChoice, false);
+  for (const delta of [
+    ...[undefined, "", "US", "*", "US-CA", "US-TX,US-CA"].map(META_SIMPLE_CHOICE_REGION => ({ META_SIMPLE_CHOICE_REGION })),
+    { BTS_REQUIRE_EDGE: "false" }, { META_PRIVACY_MODE: "regional" }, { META_DEFAULT_POLICY: "on" },
+    { META_OPT_OUT_REGIONS: "US-TX" },
+  ]) assert.deepEqual(privacyPresentation(request(edge), { ...preview, ...delta }, now), { policy: strict, simpleChoice: false });
+  assert.deepEqual(privacyPresentation(request({ ...edge, "sec-gpc": "1" }), preview, now), { policy: blocked, simpleChoice: false });
+  assert.deepEqual(privacyPresentation(request(edge), { ...preview, ...fixture }, now), { policy: regional, simpleChoice: false });
 });
 
 test("only a signed, approved state enables the two-boolean regional decision", async () => {

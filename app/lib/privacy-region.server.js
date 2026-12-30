@@ -52,6 +52,19 @@ export function requestPolicy(request, settings = env, now = Date.now()) {
   return { gpc: false, regional: !!state && approved.includes(state) };
 }
 
+// UI only, never an input to the Pixel, scheduler or event relay. No wildcard
+// or country defaults. Do not simplify the controls in default-on mode.
+/** @param {Request} request */
+export function privacyPresentation(request, settings = env, now = Date.now()) {
+  const policy = requestPolicy(request, settings, now);
+  const simpleChoice = settings.META_SIMPLE_CHOICE_REGION === "US-TX" &&
+    !policy.gpc && settings.BTS_REQUIRE_EDGE === "true" &&
+    (settings.META_PRIVACY_MODE ?? "opt-in") === "opt-in" &&
+    !settings.META_OPT_OUT_REGIONS?.trim() && !regionalConfig(settings).issues.length &&
+    verifiedRegion(request, settings, now) === "US-TX";
+  return { policy, simpleChoice };
+}
+
 // Runs before static files and the router. A valid signature authenticates the
 // proxy, not the visitor. Clients and non-US visitors never need an ad cookie.
 export function requireEdge(req, res, next) {

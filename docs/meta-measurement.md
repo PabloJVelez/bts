@@ -30,9 +30,16 @@ The first-party `bts_ads` cookie stores `v2.allow.<epoch-ms>` or `v2.deny.<epoch
 META_PRIVACY_MODE=regional
 META_DEFAULT_POLICY=opt-in
 META_OPT_OUT_REGIONS=
+META_SIMPLE_CHOICE_REGION=
 ```
 
 - Unset mode or `opt-in` keeps the existing strict default. Only `regional` reads an approval list. The fallback can only be `opt-in`. The comma-separated allowlist accepts exact uppercase US state or DC codes in `US-XX` form, no country-wide values or wildcards. A supported identifier is not an approval. Keep the list empty until the owner has reviewed applicable notice, opt-out and legal requirements and recorded the decision and review date for each region.
+
+### Optional first-visit layout (preview, disabled by default)
+
+Only the footer dialog changes. In the local Texas fixture, a visitor without a saved decision sees **Accept**, **Learn more**, the privacy link and a close button. Close and Escape do not save a choice or start tracking. **Learn more → Keep off** saves a denial. **Accept** saves the existing explicit Allow. A saved choice restores the full controls, including direct withdrawal. GPC still overrides both layouts.
+
+The preview requires exactly `META_SIMPLE_CHOICE_REGION=US-TX`, verified Texas metadata, signed origin enforcement, opt-in mode and an empty default-on list. Never use `META_OPT_OUT_REGIONS` to change buttons. Leave the preview unset in production pending a separate review of eligibility, disclosure wording and equal-choice requirements. A location hint is not evidence of residence or legal approval. Unsetting the preview restores the standard layout without changing existing preferences.
 
 ## Trusted location and rollout boundaries
 

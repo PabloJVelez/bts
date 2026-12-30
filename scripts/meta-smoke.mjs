@@ -40,6 +40,7 @@ Object.assign(process.env, {
   META_MEASUREMENT_ENABLED: "true", META_SITE_ORIGIN: origin, META_PIXEL_ID: "", META_CAPI_TOKEN: "mock-capi",
   META_TEST_EVENT_CODE: "TEST123", META_TRUST_CF_IP: "false",
   META_PRIVACY_MODE: "opt-in", META_DEFAULT_POLICY: "opt-in", META_OPT_OUT_REGIONS: "", META_PRIVACY_EDGE_KEY: "",
+  META_SIMPLE_CHOICE_REGION: "", BTS_REQUIRE_EDGE: "false",
   CALENDLY_BTS_EVENT_TYPE_ID: typeId, CALENDLY_API_TOKEN: "mock-calendar",
 });
 const deliveries = [], errors = [], attempts = [], requests = [];
@@ -125,7 +126,7 @@ async function open({ mobile = false, gpc = false, gpcHeader = false, saved = fa
 }
 const isChoice = c => ["bts_ads", "bts_ads_v1"].includes(c.name);
 const choices = page => page.locator("footer").getByRole("button", { name: "Privacy Choices", exact: true });
-const privacyDialog = page => page.getByRole("dialog", { name: "Privacy Choices" });
+const privacyDialog = page => page.getByRole("dialog", { name: /^(Privacy Choices|Cookies & Privacy)$/ });
 async function openChoices(page) {
   const trigger = choices(page);
   await trigger.waitFor();
@@ -436,7 +437,7 @@ try {
     assert.deepEqual(activity(), initial);
     await p.close();
   }
-  const off = "Tracking off";
+  const off = /^Tracking off$/;
   await expectOff({}, off);
   process.env.META_OPT_OUT_REGIONS = "US-TX";
   for (edge of [{}, { ...trusted, cf: { country: "US", regionCode: "WA" } }, { ...trusted, secret: "c".repeat(64) }]) {
@@ -533,6 +534,77 @@ try {
   await page.close();
   assert.deepEqual(errors, []);
   console.log("PASS kill switch overrides both a trusted region and a saved opt-in");
+
+  Object.assign(process.env, {
+    META_MEASUREMENT_ENABLED: "true", META_PRIVACY_MODE: "opt-in", META_OPT_OUT_REGIONS: "",
+    BTS_REQUIRE_EDGE: "true", META_SIMPLE_CHOICE_REGION: "US-TX",
+  });
+  const quiet = activity();
+  for (edge of [{}, { ...trusted, cf: { country: "US", regionCode: "CA" } }, { ...trusted, secret: "c".repeat(64) }]) {
+    page = await open();
+    const full = await openChoices(page);
+    for (const name of ["Decline", "Allow"]) await full.getByRole("button", { name, exact: true }).waitFor();
+    await page.close();
+  }
+  edge = trusted;
+  for (const signal of [{ gpc: true }, { gpcHeader: true }]) {
+    await expectOff(signal, /Global Privacy Control/);
+    await expectOff({ ...signal, storageState: savedAllow }, /Global Privacy Control/);
+  }
+  await expectOff({}, off);
+  await expectOff({ storageState: savedDeny }, off);
+  assert.deepEqual(activity(), quiet);
+  console.log("PASS simplified controls fall back for CA and missing or invalid proof, honor GPC and preserve booking without ads");
+
+  page = await open({ mobile: true });
+  const invite = await openChoices(page);
+  const learn = invite.getByRole("button", { name: "Learn more" });
+  const keepOff = invite.getByRole("button", { name: "Keep off" });
+  await invite.getByText(off).waitFor();
+  await invite.getByRole("button", { name: "Accept" }).waitFor();
+  assert.equal(await invite.getByRole("button", { name: /Decline|Keep off/ }).count(), 0);
+  await invite.getByRole("button", { name: "Close" }).click();
+  await openChoices(page);
+  await learn.click();
+  await invite.getByText(/hashed booking email/).waitFor();
+  await keepOff.waitFor();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await openChoices(page);
+  assert.equal(await learn.getAttribute("aria-expanded"), "false");
+  const isMatch = c => ["_fbp", "_fbc", "bts_mid"].includes(c.name);
+  assert.equal((await page.context().cookies()).some(c => isChoice(c) || isMatch(c)), false);
+  assert.equal((await queue(page)).length, 0);
+  await learn.click();
+  await keepOff.click();
+  await page.reload();
+  await openChoices(page);
+  await invite.getByRole("button", { name: "Decline" }).waitFor();
+  assert.match((await page.context().cookies()).find(isChoice).value, /^v2\.deny\./);
+  assert.deepEqual(activity(), quiet);
+  await page.close();
+  console.log("PASS TX mobile: no tracking or implied choice on close, details or Escape; explicit Keep off persists");
+
+  before = deliveries.length;
+  page = await open({ mobile: true });
+  const prompt = await openChoices(page);
+  await prompt.getByRole("button", { name: "Accept", exact: true }).click();
+  await expectPair(page, before);
+  assert.match((await page.context().cookies()).find(isChoice).value, /^v2\.allow\./);
+  await openChoices(page);
+  await prompt.getByText("Tracking on", { exact: true }).waitFor();
+  const active = activity();
+  await Promise.all([page.waitForNavigation(), prompt.getByRole("button", { name: "Decline" }).click()]);
+  await choices(page).waitFor();
+  const withdrawn = await page.context().storageState();
+  assert.match(withdrawn.cookies.find(isChoice).value, /^v2\.deny\./);
+  assert.equal(withdrawn.cookies.some(isMatch), false);
+  assert.equal((await queue(page)).length, 0);
+  await page.close();
+  await expectOff({ storageState: withdrawn }, off);
+  assert.deepEqual(activity(), active);
+  assert.deepEqual(errors, []);
+  console.log("PASS TX Accept enables one matched event pair, first-level withdrawal clears IDs and remains off after reload");
 } finally {
   await browser?.close();
   global.fetch = nativeFetch;

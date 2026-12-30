@@ -6,12 +6,17 @@ import { permitsMeasurement, type AdDecision } from "~/lib/privacy-policy.js";
 import { chooseAds, preference, startMeasurement } from "~/lib/meta.client";
 
 export function AdPreferences() {
-  const { ads, policy } = useRouteLoaderData<typeof loader>("root") ?? { ads: null, policy: { gpc: true, regional: false } };
+  const { ads, policy, simpleChoice } = useRouteLoaderData<typeof loader>("root") ?? {
+    ads: null, policy: { gpc: true, regional: false }, simpleChoice: false,
+  };
   const dialog = useRef<HTMLDialogElement>(null);
   const [choice, setChoice] = useState<AdDecision>();
   const [expanded, setExpanded] = useState(false);
   const [available, setAvailable] = useState(false);
   const enabled = permitsMeasurement(choice);
+  // Only an undecided visitor with tracking off can see the shorter invitation.
+  // A saved choice always has the full controls, including one-click withdrawal.
+  const invite = simpleChoice && choice === "pending";
 
   useEffect(() => {
     setAvailable(!!ads && location.origin === ads.origin);
@@ -64,13 +69,17 @@ export function AdPreferences() {
         className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-background p-5 text-left text-sm leading-relaxed text-foreground shadow-xl backdrop:bg-black/50"
       >
         <div className="-mt-2 flex items-center justify-between gap-2">
-          <h2 id="privacy-choices-title" className="font-serif text-2xl font-semibold">Privacy Choices</h2>
-          <button type="button" aria-label="Close" className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-secondary" onClick={() => dialog.current?.close()}>
+          <h2 id="privacy-choices-title" className="font-serif text-2xl font-semibold">
+            {invite ? "Cookies & Privacy" : "Privacy Choices"}
+          </h2>
+          <button type="button" aria-label="Close" title={invite ? "Close without accepting" : undefined} className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-secondary" onClick={() => dialog.current?.close()}>
             <X aria-hidden="true" size={18} />
           </button>
         </div>
         {choice === "gpc" ? (
           <p className="mt-1 text-balance">Global Privacy Control keeps Meta ad tracking off.</p>
+        ) : invite ? (
+          <p className="mt-1 text-balance">Allow Meta to use cookies and your activity to measure and personalize ads?</p>
         ) : (
           <p className="mt-1 text-balance">
             {enabled
@@ -90,22 +99,30 @@ export function AdPreferences() {
               aria-controls="privacy-choices-details"
               onClick={() => setExpanded(!expanded)}
             >
-              Details <ChevronDown aria-hidden="true" size={14} className={expanded ? "rotate-180" : ""} />
+              {invite ? "Learn more" : "Details"} <ChevronDown aria-hidden="true" size={14} className={expanded ? "rotate-180" : ""} />
             </button>
           )}
-          <a href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-4">Privacy Policy</a>
+          <a href="/privacy" aria-label="Privacy Policy" className="inline-flex min-h-11 items-center underline underline-offset-4">
+            {invite ? "Privacy" : "Privacy Policy"}
+          </a>
           {choice !== "gpc" && <span className="ml-auto text-muted-foreground">Tracking {enabled ? "on" : "off"}</span>}
         </div>
         {choice !== "gpc" && (
           <>
             <div id="privacy-choices-details" hidden={!expanded} className="mb-4 space-y-2 text-sm">
               <p>When tracking is on, Meta receives page URLs, visits, clicks, booking activity, your IP address, and browser and click IDs.</p>
-              <p>Allow also lets us send Meta a hashed booking email and load Calendly’s Meta and Google scripts on booking button hover or focus.</p>
-              <p>Decline stops future sharing on this browser. You can book either way.</p>
+              <p>If you opt in, we may also send Meta a hashed booking email and load Calendly’s Meta and Google scripts when you hover over or focus a booking button.</p>
+              <p>{invite ? "Close to leave tracking off, or choose Keep off to save that choice." : "Decline stops future sharing on this browser."} You can book either way.</p>
             </div>
-            <div className="mt-1 grid grid-cols-2 gap-3">
-              <button className="min-h-11 cursor-pointer rounded-lg border border-foreground/40 hover:bg-secondary" type="button" onClick={() => decide(false)}>Decline</button>
-              <button className="min-h-11 cursor-pointer rounded-lg border border-foreground/40 hover:bg-secondary" type="button" onClick={() => decide(true)}>Allow</button>
+            <div className={invite && !expanded ? "mt-1 grid" : "mt-1 grid grid-cols-2 gap-3"}>
+              {(!invite || expanded) && (
+                <button className="min-h-11 cursor-pointer rounded-lg border border-foreground/40 hover:bg-secondary" type="button" onClick={() => decide(false)}>
+                  {invite ? "Keep off" : "Decline"}
+                </button>
+              )}
+              <button className="min-h-11 cursor-pointer rounded-lg border border-foreground/40 hover:bg-secondary" type="button" onClick={() => decide(true)}>
+                {invite ? "Accept" : "Allow"}
+              </button>
             </div>
           </>
         )}
