@@ -54,18 +54,24 @@ export function requestPolicy(request, settings = env, now = Date.now()) {
 
 // UI only, never an input to the Pixel, scheduler or event relay. No wildcard
 // or country defaults. Do not simplify the controls in default-on mode.
-export function simpleChoiceRegion(settings = env) {
-  if (settings.META_SIMPLE_CHOICE_REGION !== "US-TX" || settings.BTS_REQUIRE_EDGE !== "true" ||
+const supportedLayouts = new Set(["US-TX", "US-MN", "US-NE"]);
+
+export function simpleChoiceRegions(settings = env) {
+  const raw = settings.META_SIMPLE_CHOICE_REGIONS;
+  if (!raw || settings.BTS_REQUIRE_EDGE !== "true" ||
       (settings.META_PRIVACY_MODE ?? "opt-in") !== "opt-in" || settings.META_OPT_OUT_REGIONS?.trim() ||
-      regionalConfig(settings).issues.length) return null;
-  return settings.META_SIMPLE_CHOICE_REGION;
+      regionalConfig(settings).issues.length) return [];
+  const regions = raw.split(",").map(code => code.trim());
+  // Reject the whole list on a typo, unknown jurisdiction or empty entry.
+  return regions.every(code => supportedLayouts.has(code)) ? [...new Set(regions)] : [];
 }
 
 /** @param {Request} request */
 export function privacyPresentation(request, settings = env, now = Date.now()) {
   const policy = requestPolicy(request, settings, now);
-  const region = simpleChoiceRegion(settings);
-  const simpleChoice = !!region && !policy.gpc && verifiedRegion(request, settings, now) === region;
+  const regions = simpleChoiceRegions(settings);
+  const region = !policy.gpc && regions.length ? verifiedRegion(request, settings, now) : null;
+  const simpleChoice = !!region && regions.includes(region);
   return { policy, simpleChoice };
 }
 

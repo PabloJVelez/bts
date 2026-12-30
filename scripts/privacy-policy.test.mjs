@@ -38,7 +38,7 @@ test("opt-in is the default, including regional mode with no approved regions", 
 
 test("the Texas invitation requires a verified location and never grants permission", async () => {
   const preview = {
-    META_SIMPLE_CHOICE_REGION: "US-TX", META_PRIVACY_EDGE_KEY: key, BTS_REQUIRE_EDGE: "true",
+    META_SIMPLE_CHOICE_REGIONS: "US-TX", META_PRIVACY_EDGE_KEY: key, BTS_REQUIRE_EDGE: "true",
   };
   assert.deepEqual(privacyPresentation(request(edge), preview, now), { policy: strict, simpleChoice: true });
   for (const req of [
@@ -48,7 +48,7 @@ test("the Texas invitation requires a verified location and never grants permiss
   ]) assert.deepEqual(privacyPresentation(req, preview, now), { policy: strict, simpleChoice: false });
   assert.equal(privacyPresentation(request(edge), preview, now + 31000).simpleChoice, false);
   for (const delta of [
-    ...[undefined, "", "US", "*", "US-CA", "US-TX,US-CA"].map(META_SIMPLE_CHOICE_REGION => ({ META_SIMPLE_CHOICE_REGION })),
+    ...[undefined, "", "US", "*", "US-CA", "US-TX,US-CA"].map(META_SIMPLE_CHOICE_REGIONS => ({ META_SIMPLE_CHOICE_REGIONS })),
     { BTS_REQUIRE_EDGE: "false" }, { META_PRIVACY_MODE: "regional" }, { META_DEFAULT_POLICY: "on" },
     { META_OPT_OUT_REGIONS: "US-TX" },
   ]) assert.deepEqual(privacyPresentation(request(edge), { ...preview, ...delta }, now), { policy: strict, simpleChoice: false });
@@ -56,7 +56,7 @@ test("the Texas invitation requires a verified location and never grants permiss
   assert.deepEqual(privacyPresentation(request(edge), { ...preview, ...fixture }, now), { policy: regional, simpleChoice: false });
 });
 
-test("one-state layout does not change measurement in any state or DC", async () => {
+test("each layout subset is isolated and does not change measurement in any state or DC", async () => {
   const regions = ("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT " +
     "NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WI WV WY").split(" ");
   assert.equal(new Set(regions).size, 51);
@@ -65,10 +65,12 @@ test("one-state layout does not change measurement in any state or DC", async ()
     const header = await signed({ ...cf, regionCode });
     assert.ok(header, regionCode);
     const req = request({ "x-bts-geo": header });
-    for (const flag of ["", "US-TX"]) {
-      const view = privacyPresentation(req, { ...base, META_SIMPLE_CHOICE_REGION: flag }, now);
-      assert.deepEqual(view, { policy: strict, simpleChoice: flag === "US-TX" && regionCode === "TX" }, regionCode);
+    for (const flag of ["", "US-TX", "US-MN", "US-NE", "US-MN,US-TX", "US-TX,US-NE", "US-MN,US-NE", "US-TX,US-MN,US-NE"]) {
+      const view = privacyPresentation(req, { ...base, META_SIMPLE_CHOICE_REGIONS: flag }, now);
+      assert.deepEqual(view, { policy: strict, simpleChoice: flag.split(",").includes("US-" + regionCode) }, regionCode);
       assert.equal(adDecision(view.policy, ""), "pending");
+      assert.equal(adDecision(view.policy, deny, now), "deny");
+      assert.equal(adDecision(view.policy, allow, now), "allow");
     }
   }
 });

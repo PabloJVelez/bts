@@ -69,23 +69,24 @@ test("preflight rejects unsafe regional configuration without printing keys or l
 });
 
 test("preflight rejects ambiguous invitations without disclosing a location or key", () => {
-  const invite = { META_SIMPLE_CHOICE_REGION: "US-TX", META_PRIVACY_EDGE_KEY: "b".repeat(64), BTS_REQUIRE_EDGE: "true" };
+  const invite = { META_SIMPLE_CHOICE_REGIONS: "US-TX,US-MN,US-NE", META_PRIVACY_EDGE_KEY: "b".repeat(64), BTS_REQUIRE_EDGE: "true" };
   for (const delta of [
-    { META_SIMPLE_CHOICE_REGION: "US" }, { META_SIMPLE_CHOICE_REGION: "*" },
-    { META_SIMPLE_CHOICE_REGION: "US-CA" }, { META_SIMPLE_CHOICE_REGION: "US-TX,US-MN" },
+    { META_SIMPLE_CHOICE_REGIONS: "US" }, { META_SIMPLE_CHOICE_REGIONS: "*" },
+    { META_SIMPLE_CHOICE_REGIONS: "US-CA" }, { META_SIMPLE_CHOICE_REGIONS: "US-TX,US-MN,US-CA" },
+    { META_SIMPLE_CHOICE_REGIONS: "US-NE," }, { META_SIMPLE_CHOICE_REGIONS: "us-mn" },
     { BTS_REQUIRE_EDGE: "false" }, { META_PRIVACY_EDGE_KEY: "" },
     { META_PRIVACY_MODE: "regional" }, { META_OPT_OUT_REGIONS: "US-TX" },
   ]) {
     const result = check({ ...invite, ...delta });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /META_SIMPLE_CHOICE_REGION/);
+    assert.match(result.stderr, /META_SIMPLE_CHOICE_REGIONS/);
     assert.doesNotMatch(result.stdout + result.stderr, /b{64}|US-/);
   }
   const valid = check(invite);
-  assert.doesNotMatch(valid.stderr, /META_SIMPLE_CHOICE_REGION/);
+  assert.doesNotMatch(valid.stderr, /META_SIMPLE_CHOICE_REGIONS/);
   if (pinned) {
     assert.equal(valid.status, 0);
-    assert.match(valid.stdout, /Simplified first choice configured: true/);
+    assert.match(valid.stdout, /Simplified first-choice entries: 3/);
     assert.match(valid.stdout, /Regional default-on entries: 0/);
     assert.doesNotMatch(valid.stdout, /b{64}|US-/);
   }
@@ -101,7 +102,7 @@ test("preflight distinguishes an empty rollout from approved test fixtures", {
     });
     assert.equal(result.status, 0);
     assert.ok(result.stdout.includes("Regional default-on entries: " + (regions ? 1 : 0)));
-    assert.match(result.stdout, /Simplified first choice configured: false/);
+    assert.match(result.stdout, /Simplified first-choice entries: 0/);
     assert.doesNotMatch(result.stdout + result.stderr, /b{64}|US-TX/);
   }
 });

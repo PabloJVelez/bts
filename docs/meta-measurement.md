@@ -30,20 +30,20 @@ The first-party `bts_ads` cookie stores `v2.allow.<epoch-ms>` or `v2.deny.<epoch
 META_PRIVACY_MODE=regional
 META_DEFAULT_POLICY=opt-in
 META_OPT_OUT_REGIONS=
-META_SIMPLE_CHOICE_REGION=
+META_SIMPLE_CHOICE_REGIONS=
 ```
 
 - Unset mode or `opt-in` keeps the existing strict default. Only `regional` reads an approval list. The fallback can only be `opt-in`. The comma-separated allowlist accepts exact uppercase US state or DC codes in `US-XX` form, no country-wide values or wildcards. A supported identifier is not an approval. Keep the list empty until the owner has reviewed applicable notice, opt-out and legal requirements and recorded the decision and review date for each region.
 
-### Optional first-visit layout (preview, disabled by default)
+### Optional first-visit layout (off unless explicitly configured)
 
-Only the footer dialog changes. In the local Texas fixture, a visitor without a saved decision sees **Accept**, **Learn more**, the privacy link and a close button. Close and Escape do not save a choice or start tracking. **Learn more → Keep off** saves a denial. **Accept** saves the existing explicit Allow. A saved choice restores the full controls, including direct withdrawal. GPC still overrides both layouts.
+Only the footer dialog changes. In a configured state, a visitor without a saved decision sees **Accept**, **Learn more**, the privacy link and a close button. Close and Escape do not save a choice or start tracking. **Learn more → Keep off** saves a denial. **Accept** saves the existing explicit Allow. A saved choice restores the full controls, including direct withdrawal. GPC still overrides both layouts.
 
-The preview requires exactly `META_SIMPLE_CHOICE_REGION=US-TX`, verified Texas metadata, signed origin enforcement, opt-in mode and an empty default-on list. Never use `META_OPT_OUT_REGIONS` to change buttons. Leave the preview unset in production pending a separate review of eligibility, disclosure wording and equal-choice requirements. A location hint is not evidence of residence or legal approval. Unsetting the preview restores the standard layout without changing existing preferences.
+The operator-approved layout scope on December 30, 2026 is **Texas, Minnesota and Nebraska**. This is a presentation decision, not legal clearance or approval of any default-on tracking. A signed state hint approximates network location, not residence. Do not add a new state without reviewing local requirements, provider terms and the extra interaction to save a refusal.
 
-- **Before release:** confirm the effective date and copy, review the extra interaction needed to save a denial, and record the decision for the specific state. A close is not a saved denial. Do not assume a business exemption applies to a visitor traveling from another jurisdiction.
-- **Configuration check:** run `node scripts/meta-preflight.mjs` with the intended runtime settings. Require zero default-on entries and the expected simplified-choice flag. The check rejects unrecognized states, multi-state values, missing origin enforcement, invalid keys and any mixing with regional defaults. Invalid preview settings at request time leave standard controls in place. This flag cannot grant tracking rights.
-- **Acceptance:** the signed-fixture test covers 50 states and DC with the flag both unset and configured; the browser suite checks disclosure navigation, GPC, saved choices, matched events and withdrawal. No test authorizes or activates a jurisdiction.
+- **Runtime:** `META_SIMPLE_CHOICE_REGIONS=US-TX,US-MN,US-NE` or a subset, `BTS_REQUIRE_EDGE=true`, opt-in mode (including unset) and no default-on list. Never use `META_OPT_OUT_REGIONS` to change buttons. Run `node scripts/meta-preflight.mjs` and require zero default-on entries plus the intended simplified entry count. Unrecognized states, empty elements, missing edge verification, bad keys or mixing with regional defaults invalidate the whole layout list.
+- **Rollback:** clear or unset only the layout list, roll the app and verify the full controls. This does not erase saved preferences or change the advertising policy. Keep the signed origin and existing opt-in gates intact.
+- **Verification:** the signed fixture covers 50 states and DC for all eight subsets. The browser suite checks the three layouts against GPC, dialog dismissal, disclosure navigation, booking without tracking, persisted choices, matched events and withdrawal. No test grants consent.
 
 ## Trusted location and rollout boundaries
 
@@ -53,7 +53,7 @@ A regional default is an advertising decision, not evidence of consent. Keep the
 
 1. The Worker reads only Cloudflare's [request metadata](https://developers.cloudflare.com/workers/runtime-apis/request/#incomingrequestcfproperties) for the location, never a client-supplied geography header. It ignores unsupported methods, routes, hosts, missing metadata and requests with a privacy signal. It signs US state hints only for BTS pages, root/route loader data and the exact event endpoint. The browser's GPC check runs separately.
 2. It removes any incoming private proof headers, sends only a short-lived, route-bound HMAC proof to the origin, refuses to follow redirects and strips any echoed proof headers. The proof contains a state and timestamp, never an IP, cookie, query, event or personal identifier. The signing key does not travel with requests. Do not log the proof or header values. This is a short-lived location hint, not authentication of the visitor; do not use it as a login, consent record or access token.
-3. The server checks the host, method, path, timestamp (30 seconds, at most 5 seconds future skew), state allowlist and signature. A missing, stale or invalid proof always leaves the default off. Static header secrets from the prior design do not enable tracking. The browser receives boolean decisions, not a state code or proof. A single-state layout can indirectly reveal that a coarse location matched. Do not log those decisions as audience data. The relay re-evaluates each request; it cannot rely on the earlier page decision.
+3. The server checks the host, method, path, timestamp (30 seconds, at most 5 seconds future skew), state allowlist and signature. A missing, stale or invalid proof always leaves the default off. Static header secrets from the prior design do not enable tracking. The browser receives boolean decisions, not a state code or proof. A region-specific layout can indirectly reveal that a coarse location matched. Do not log those decisions as audience data. The relay re-evaluates each request; it cannot rely on the earlier page decision.
 
 ### Release sequence (requires authorization)
 
