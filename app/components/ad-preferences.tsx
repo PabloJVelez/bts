@@ -1,47 +1,79 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import type { loader } from "~/root";
 import { chooseAds, preference, startMeasurement } from "~/lib/meta.client";
 
 export function AdPreferences() {
-  const { ads, gpc } = useRouteLoaderData<typeof loader>("root")!;
+  const { ads, gpc } = useRouteLoaderData<typeof loader>("root") ?? { ads: null, gpc: true };
+  const dialog = useRef<HTMLDialogElement>(null);
   const [choice, setChoice] = useState<string>();
-  const [show, setShow] = useState(false);
   const [available, setAvailable] = useState(false);
 
   useEffect(() => {
-    if (!ads || location.origin !== ads.origin) {
-      setAvailable(false);
-      return;
-    }
-    setAvailable(true);
-    const current = gpc ? "gpc" : preference();
-    setChoice(current);
-    setShow(!current && location.pathname === "/");
+    setAvailable(!!ads && location.origin === ads.origin);
+    setChoice(gpc ? "gpc" : preference());
   }, [ads, gpc]);
+
   useEffect(() => {
     if (available && ads && !gpc && choice === "allow") return startMeasurement(ads.pixel);
   }, [ads?.pixel, gpc, available, choice]);
+
   if (!available) return null;
 
+  function openChoices() {
+    setChoice(gpc ? "gpc" : preference());
+    dialog.current?.showModal();
+  }
+
   function decide(allow: boolean) {
+    if (gpc || preference() === "gpc") {
+      setChoice("gpc");
+      return;
+    }
+    dialog.current?.close();
     chooseAds(allow);
     setChoice(preference());
-    setShow(false);
   }
-  return <>
-    <button type="button" onClick={() => setShow(true)}>Ad preferences</button>
-    {show && <aside aria-label="Ad preferences" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-2xl rounded-xl border bg-background p-5 text-left text-sm text-foreground shadow-xl">
-      {choice === "gpc" ? <>
-        <p>Meta ad tracking is off because your browser signals Global Privacy Control.</p>
-        <button type="button" className="mt-3 underline" onClick={() => setShow(false)}>Close</button>
-      </> : <>
-        <p>May we share visits, demo clicks, scheduling activity, browser and click IDs, IP address and a hashed booking email with Meta to measure ads? If you allow, hovering over or focusing a booking button can load Calendly and its Meta and Google scripts. You can book either way. Change your choice in Ad preferences. <a href="/privacy" className="underline">Privacy</a></p>
-        <div className="mt-3 flex gap-3">
-          <button type="button" className="rounded-lg border px-4 py-2" onClick={() => decide(false)}>Decline</button>
-          <button type="button" className="rounded-lg border px-4 py-2" onClick={() => decide(true)}>Allow</button>
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={openChoices}
+        className="cursor-pointer text-footer-foreground underline underline-offset-4 hover:text-primary"
+      >
+        Privacy Choices
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="privacy-choices-title"
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl bg-background p-6 text-left text-sm leading-relaxed text-foreground shadow-xl backdrop:bg-black/50"
+      >
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="privacy-choices-title" className="font-serif text-2xl font-semibold">Privacy Choices</h2>
+          <button type="button" className="min-h-11 cursor-pointer underline underline-offset-4" onClick={() => dialog.current?.close()}>Close</button>
         </div>
-      </>}
-    </aside>}
-  </>;
+        {choice === "gpc" ? (
+          <p className="mt-3">Meta ad measurement is off because your browser signals Global Privacy Control. You can still book a call.</p>
+        ) : (
+          <>
+            <p className="mt-3 font-semibold">Meta ad measurement is {choice === "allow" ? "on" : "off"}.</p>
+            <p className="mt-2">
+              If you allow it, we share visits, demo clicks, booking activity, browser and click IDs, IP address and a hashed booking email with Meta to measure ads.
+              Hovering over or focusing a booking button may also load Calendly’s Meta and Google scripts.
+            </p>
+            <p className="mt-2">You can book either way and change your choice here anytime.</p>
+          </>
+        )}
+        <a href="/privacy" className="mt-3 inline-block underline underline-offset-4">Privacy Policy</a>
+        {choice !== "gpc" && (
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <button className="min-h-11 cursor-pointer rounded-lg border border-foreground/40 hover:bg-secondary" type="button" onClick={() => decide(false)}>Decline</button>
+            <button className="min-h-11 cursor-pointer rounded-lg border border-foreground/40 hover:bg-secondary" type="button" onClick={() => decide(true)}>Allow</button>
+          </div>
+        )}
+      </dialog>
+    </>
+  );
 }

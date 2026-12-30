@@ -67,13 +67,13 @@ async function until(check) {
   assert.fail("Timed out: " + check + "; errors: " + errors.join("; "));
 }
 let browser;
-async function open({ mobile = false, gpc = false, gpcHeader = false, blocked = false, broken = false, query = "fbclid=AbC_test-42" } = {}) {
+async function open({ mobile = false, gpc = false, gpcHeader = false, saved = false, blocked = false, broken = false, query = "fbclid=AbC_test-42" } = {}) {
   const p = await browser.newPage({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
   p.setDefaultTimeout(5000);
   p.on("pageerror", e => errors.push(e.message));
   if (gpc) await p.addInitScript(() => Object.defineProperty(navigator, "globalPrivacyControl", { value: true }));
-  if (gpcHeader) {
-    await p.setExtraHTTPHeaders({ "Sec-GPC": "1" });
+  if (gpcHeader) await p.setExtraHTTPHeaders({ "Sec-GPC": "1" });
+  if (saved) {
     await p.context().addCookies([{ url: origin, name: "bts_ads_v1", value: "allow" }]);
   }
   await p.route("**/*", route => {
@@ -104,6 +104,25 @@ async function open({ mobile = false, gpc = false, gpcHeader = false, blocked = 
   assert.equal(await p.locator(".booking-frame, link[href='https://calendly.com']").count(), 0);
   return p;
 }
+const choices = page => page.locator("footer").getByRole("button", { name: "Privacy Choices", exact: true });
+const privacyDialog = page => page.getByRole("dialog", { name: "Privacy Choices" });
+async function openChoices(page) {
+  const trigger = choices(page);
+  await trigger.waitFor();
+  assert.equal(await page.locator("dialog[open], aside[aria-label='Ad preferences']").count(), 0);
+  await trigger.click();
+  const dialog = privacyDialog(page);
+  await dialog.waitFor();
+  const bounds = await dialog.boundingBox();
+  assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width);
+  assert.equal(await dialog.getByRole("link", { name: "Privacy Policy" }).getAttribute("href"), "/privacy");
+  return dialog;
+}
+async function allowAds(page) {
+  const dialog = await openChoices(page);
+  await dialog.getByRole("button", { name: "Allow", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
+}
 async function checkExternalOnly(page) {
   await page.locator("dialog[open]").waitFor();
   assert.equal(await page.locator(".booking-frame").count(), 0);
@@ -119,7 +138,7 @@ const post = (body, headers = {}) => nativeFetch(url, {
 try {
   browser = await chromium.launch();
   let page = await open();
-  assert.equal(await page.getByText("Ad preferences").count(), 0);
+  assert.equal(await page.getByText("Privacy Choices").count(), 0);
   assert.equal((await post({})).status, 404);
   await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
   await page.getByRole("button", { name: "Load Calendly here" }).waitFor();
@@ -142,7 +161,14 @@ try {
   }
   console.log("PASS off switch and missing server settings disable both channels");
   page = await open();
-  await page.getByRole("button", { name: "Allow", exact: true }).waitFor();
+  await choices(page).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Allow", exact: true }).count(), 0);
+  assert.equal(await page.evaluate(() => window.scrollY), 0);
+  await openChoices(page);
+  await page.keyboard.press("Escape");
+  await privacyDialog(page).waitFor({ state: "hidden" });
+  assert.equal(await choices(page).evaluate(e => e === document.activeElement), true);
+  assert.equal((await page.context().cookies()).some(c => c.name === "bts_ads_v1"), false);
   const undecided = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
   await undecided.hover();
   await undecided.focus();
@@ -152,21 +178,32 @@ try {
   await page.close();
   page = await open();
   await page.goto(origin + "/privacy");
-  await page.getByRole("button", { name: "Ad preferences" }).waitFor();
+  await choices(page).waitFor();
+  await page.getByText(/Meta ad measurement is off by default/).waitFor();
+  await openChoices(page);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForTimeout(1100);
   assert.equal(await page.locator(".booking-frame").count(), 0);
   await page.close();
   page = await open({ mobile: true });
   assert.equal((await queue(page)).length, 0);
+  await choices(page).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Decline" }).count(), 0);
+  await openChoices(page);
   await page.getByRole("button", { name: "Decline" }).click();
+  assert.equal((await page.context().cookies()).find(c => c.name === "bts_ads_v1")?.value, "deny");
+  await page.reload();
+  await choices(page).waitFor();
+  assert.equal(await privacyDialog(page).count(), 0);
   await page.getByRole("button", { name: "Toggle menu" }).click();
   await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
   await checkExternalOnly(page);
   await page.close();
-  for (const signal of [{ gpc: true }, { gpcHeader: true }]) {
+  for (const signal of [{ gpc: true }, { gpcHeader: true }, { gpc: true, saved: true }, { gpcHeader: true, saved: true }]) {
     page = await open(signal);
-    await page.getByRole("button", { name: "Ad preferences" }).click();
-    await page.getByText(/Global Privacy Control/).waitFor();
+    await openChoices(page);
+    await privacyDialog(page).getByText(/Global Privacy Control/).waitFor();
+    assert.equal(await privacyDialog(page).getByRole("button", { name: "Allow" }).count(), 0);
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
     await checkExternalOnly(page);
@@ -180,7 +217,7 @@ try {
   console.log("PASS disabled / no opt-in / decline + mobile booking / browser and HTTP GPC");
 
   page = await open();
-  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await allowAds(page);
   await until(() => deliveries.length === 1);
   assert.equal(deliveries[0].event_name, "PageView");
   const cookies = await page.context().cookies();
@@ -274,7 +311,7 @@ try {
   assert.equal((await queue(page)).filter(x => x[1] === "Schedule").length, 1);
   console.log("PASS eight invalid Calendly booking cases rejected on both channels");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Ad preferences" }).click();
+  await openChoices(page);
   await Promise.all([page.waitForNavigation(), page.getByRole("button", { name: "Decline" }).click()]);
   assert.equal((await page.context().cookies()).some(c => ["_fbp", "_fbc", "bts_mid"].includes(c.name)), false);
   await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
@@ -283,14 +320,14 @@ try {
   await page.close();
   console.log("PASS replay, malformed event, origin, consent, booking and withdrawal guards");
   page = await open({ blocked: true });
-  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await allowAds(page);
   await until(() => deliveries.length === 6);
   assert.equal(deliveries[5].user_data.fbp, undefined);
   assert.deepEqual(errors, []);
   console.log("PASS Pixel script unavailable, no fabricated fbp, no browser errors");
   await page.close();
   page = await open({ broken: true, query: "utm_source=organic" });
-  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await allowAds(page);
   await page.waitForFunction(() => !!window.fbq?.callMethod);
   await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
   await until(() => deliveries.length === 8);
@@ -299,13 +336,24 @@ try {
   await page.close();
   for (const query of ["email=test%40example.com", "utm_source=organic#access_token=private"]) {
     page = await open({ query });
-    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await allowAds(page);
     await page.getByRole("button", { name: "Allow", exact: true }).waitFor({ state: "hidden" });
     await wait(650);
     assert.equal((await queue(page)).length, 0);
     assert.equal(deliveries.length, 8);
     await page.close();
   }
+  page = await open({ saved: true, mobile: true });
+  await until(() => deliveries.length === 9);
+  assert.equal(deliveries[8].event_name, "PageView");
+  assert.equal(await privacyDialog(page).count(), 0);
+  await openChoices(page);
+  await privacyDialog(page).getByText("Meta ad measurement is on.").waitFor();
+  await page.keyboard.press("Escape");
+  await wait(650);
+  assert.equal(deliveries.length, 9);
+  await page.close();
+  console.log("PASS footer-only choices, close without consent, mobile saved opt-in, GPC overrides");
   assert.deepEqual(errors, []);
   console.log("PASS broken SDK, no invented click, unexpected URL parameters and fragments suppressed");
 } finally {
