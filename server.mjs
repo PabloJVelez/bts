@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import compression from "compression";
 import express from "express";
 import { createRequestHandler } from "@react-router/express";
+import { requireEdge } from "./app/lib/privacy-region.server.js";
 import * as build from "./build/server/index.js";
 
 const app = express();
@@ -12,6 +13,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const clientDirectory = path.join(root, "build/client");
 
 app.disable("x-powered-by");
+app.use(requireEdge);
 
 // Video seeking requires byte ranges. Serve media before compression and tell
 // proxies not to transform the response so Range requests remain intact.

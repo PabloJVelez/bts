@@ -9,6 +9,7 @@ if (problems.length) {
   process.exitCode = 1;
 } else {
   console.log("BTS runtime configuration present; measurement is " + (measurementEnabled() ? "enabled" : "off"));
+  console.log("Signed origin required:", process.env.BTS_REQUIRE_EDGE === "true");
   console.log("Regional default-on entries:", regional.approved.length);
   console.log("This check does not validate credentials or send events.");
 }
