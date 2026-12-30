@@ -35,6 +35,7 @@ COPY --from=builder /app/build ./build
 COPY --from=builder /app/server.mjs ./server.mjs
 COPY --from=builder /app/scripts/meta-preflight.mjs ./scripts/meta-preflight.mjs
 COPY --from=builder /app/app/lib/meta-config.server.js ./app/lib/meta-config.server.js
+COPY --from=builder /app/app/lib/privacy-region.server.js ./app/lib/privacy-region.server.js
 
 RUN chown -R node:node /app
 USER node

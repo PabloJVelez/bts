@@ -20,7 +20,7 @@ export function openCalendlyPopup() {
 
 /** One persistent scheduler, with an immediate, first-party loading/fallback UI. */
 export function CalendlyBookingDialog() {
-  const { ads, gpc } = useRouteLoaderData<typeof loader>("root")!;
+  const { ads, policy } = useRouteLoaderData<typeof loader>("root") ?? { ads: null, policy: { gpc: true, regional: false } };
   const { pathname } = useLocation();
   const [externalOnly, setExternalOnly] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -41,8 +41,8 @@ export function CalendlyBookingDialog() {
     // The cross-origin scheduler can start its own analytics before it is visible.
     // A booking-only choice never writes an ad cookie or starts BTS measurement.
     const prepare = () => {
-      const choice = preference();
-      const blocked = gpc || choice === "gpc" || choice === "deny";
+      const choice = preference(policy);
+      const blocked = choice === "gpc" || choice === "deny";
       setExternalOnly(blocked);
       if (blocked) {
         setSrc(undefined);
@@ -74,7 +74,7 @@ export function CalendlyBookingDialog() {
       window.removeEventListener(OPEN_EVENT, show);
       window.removeEventListener("message", onMessage);
     };
-  }, [ads?.origin, gpc, pathname]);
+  }, [ads?.origin, policy.gpc, policy.regional, pathname]);
 
   useEffect(() => {
     if (!open) return;

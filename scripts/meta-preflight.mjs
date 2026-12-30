@@ -1,11 +1,14 @@
 // Read process env only; never imports application secrets into a build or calls providers.
 import { measurementIssues, measurementEnabled } from "../app/lib/meta-config.server.js";
+import { regionalConfig } from "../app/lib/privacy-region.server.js";
 
-const problems = measurementIssues({ productionOnly: true });
+const regional = regionalConfig();
+const problems = [...measurementIssues({ productionOnly: true }), ...regional.issues];
 if (problems.length) {
   console.error("Check runtime configuration:", problems.join(", "));
   process.exitCode = 1;
 } else {
   console.log("BTS runtime configuration present; measurement is " + (measurementEnabled() ? "enabled" : "off"));
+  console.log("Regional default-on entries:", regional.approved.length);
   console.log("This check does not validate credentials or send events.");
 }

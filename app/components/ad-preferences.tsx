@@ -1,38 +1,48 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouteLoaderData } from "react-router";
 import type { loader } from "~/root";
+import { permitsMeasurement, type AdDecision } from "~/lib/privacy-policy.js";
 import { chooseAds, preference, startMeasurement } from "~/lib/meta.client";
 
 export function AdPreferences() {
-  const { ads, gpc } = useRouteLoaderData<typeof loader>("root") ?? { ads: null, gpc: true };
+  const { ads, policy } = useRouteLoaderData<typeof loader>("root") ?? { ads: null, policy: { gpc: true, regional: false } };
   const dialog = useRef<HTMLDialogElement>(null);
-  const [choice, setChoice] = useState<string>();
+  const [choice, setChoice] = useState<AdDecision>();
   const [available, setAvailable] = useState(false);
+  const enabled = permitsMeasurement(choice);
 
   useEffect(() => {
     setAvailable(!!ads && location.origin === ads.origin);
-    setChoice(gpc ? "gpc" : preference());
-  }, [ads, gpc]);
+    const refresh = () => setChoice(preference(policy));
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, [ads?.origin, policy.gpc, policy.regional]);
 
   useEffect(() => {
-    if (available && ads && !gpc && choice === "allow") return startMeasurement(ads.pixel);
-  }, [ads?.pixel, gpc, available, choice]);
+    // Switching from a regional default to explicit Allow isn't a second visit.
+    if (available && ads && enabled) return startMeasurement(ads.pixel, policy);
+  }, [ads?.pixel, policy.gpc, policy.regional, available, enabled]);
 
   if (!available) return null;
 
   function openChoices() {
-    setChoice(gpc ? "gpc" : preference());
+    setChoice(preference(policy));
     dialog.current?.showModal();
   }
 
   function decide(allow: boolean) {
-    if (gpc || preference() === "gpc") {
+    if (preference(policy) === "gpc") {
       setChoice("gpc");
       return;
     }
     dialog.current?.close();
     chooseAds(allow);
-    setChoice(preference());
+    setChoice(preference(policy));
   }
 
   return (
@@ -58,10 +68,13 @@ export function AdPreferences() {
           <p className="mt-3">Meta ad measurement is off because your browser signals Global Privacy Control. You can still book a call.</p>
         ) : (
           <>
-            <p className="mt-3 font-semibold">Meta ad measurement is {choice === "allow" ? "on" : "off"}.</p>
+            <p className="mt-3 font-semibold">Meta ad measurement is {enabled ? "on" : "off"}.</p>
+            {choice === "regional" && (
+              <p className="mt-2">Measurement is on by default in your region. Select Decline to opt out.</p>
+            )}
             <p className="mt-2">
-              If you allow it, we share visits, demo clicks, booking activity, browser and click IDs, IP address and a hashed booking email with Meta to measure ads.
-              Hovering over or focusing a booking button may also load Calendly’s Meta and Google scripts.
+              When on, we share visits, demo clicks, scheduling activity, page URLs, browser and click IDs and IP address with Meta to measure ads.
+              Only if you choose Allow may we share a hashed booking email and load Calendly’s Meta and Google scripts on hover or focus.
             </p>
             <p className="mt-2">You can book either way and change your choice here anytime.</p>
           </>

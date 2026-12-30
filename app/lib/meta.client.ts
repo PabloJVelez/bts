@@ -1,5 +1,9 @@
 import { DEMO_STOREFRONT_URL } from "./demo-storefront";
-import { consentCookie, getCookie, parseInvitee, matchCookie, uuid, type AdEvent } from "./meta";
+import {
+  adDecision, choiceCookie, choiceDays, choiceRecord, legacyChoiceCookie, permitsMeasurement,
+  type PrivacyPolicy,
+} from "./privacy-policy.js";
+import { getCookie, parseInvitee, matchCookie, uuid, type AdEvent } from "./meta";
 
 type Pixel = ((...args: unknown[]) => void) & {
   queue: unknown[][];
@@ -18,13 +22,20 @@ const write = (name: string, value: string, days: number, domain = "") => {
     (location.protocol === "https:" ? ";Secure" : "") + domain;
 };
 
-export function preference() {
-  if ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl === true) return "gpc";
-  return cookie(consentCookie);
+// Honor withdrawal on this page even when the browser refuses cookie writes.
+let declinedHere = false;
+
+export function preference(policy: PrivacyPolicy) {
+  if (policy.gpc || ("globalPrivacyControl" in navigator && navigator.globalPrivacyControl === true)) return "gpc";
+  return declinedHere ? "deny" : adDecision(policy, document.cookie);
 }
 
 export function chooseAds(allow: boolean) {
-  write(consentCookie, allow ? "allow" : "deny", 180);
+  const record = choiceRecord(allow);
+  write(choiceCookie, record, choiceDays);
+  const persisted = cookie(choiceCookie) === record;
+  if (persisted) write(legacyChoiceCookie, "", 0);
+  declinedHere = !allow || !persisted;
   if (!allow) {
     try { window.fbq?.("consent", "revoke"); } catch { /* Still remove cookies. */ }
     for (const name of [matchCookie, "_fbp", "_fbc"]) {
@@ -32,7 +43,7 @@ export function chooseAds(allow: boolean) {
       write(name, "", 0, ";Domain=" + location.hostname);
     }
     // Unload third-party code and discard the old match ID on withdrawal.
-    if (window.fbq || document.querySelector(".booking-frame")) location.reload();
+    if (persisted && (window.fbq || document.querySelector(".booking-frame"))) location.reload();
   }
 }
 
@@ -62,8 +73,8 @@ export function bookingSignal(name: "BookingOpened" | "TimeSelected" | "Schedule
   report?.(name, typeof invitee === "string" ? invitee : undefined);
 }
 
-export function startMeasurement(pixel: string) {
-  if (location.pathname !== "/" || preference() !== "allow" || !crypto.subtle) return;
+export function startMeasurement(pixel: string, policy: PrivacyPolicy) {
+  if (location.pathname !== "/" || !permitsMeasurement(preference(policy)) || !crypto.subtle) return;
   // The Pixel automatically reads the full URL. Never load it for unexpected
   // query parameters (such as an email, provider callback or reset token).
   if (!["", "#story", "#faq"].includes(location.hash)) return;
@@ -84,7 +95,7 @@ export function startMeasurement(pixel: string) {
     write("_fbc", "fb.1." + Date.now() + "." + click, 90);
   }
   let active = true;
-  const allowed = () => active && preference() === "allow" && cookie(matchCookie) === id;
+  const allowed = () => active && permitsMeasurement(preference(policy)) && cookie(matchCookie) === id;
   const ready = digest(id).then(external_id => {
     if (!allowed()) return;
     const fbq = installPixel();

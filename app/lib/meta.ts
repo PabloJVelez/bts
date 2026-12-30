@@ -1,6 +1,5 @@
 export const events = ["PageView", "DemoClicked", "BookingOpened", "TimeSelected", "Schedule"] as const;
 export type AdEvent = (typeof events)[number];
-export const consentCookie = "bts_ads_v1";
 export const matchCookie = "bts_mid";
 export const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const inviteePath = /^https:\/\/api\.calendly\.com\/(?:api\/v2\/)?scheduled_events\/([a-f0-9-]{36})\/invitees\/([a-f0-9-]{36})$/;

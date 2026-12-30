@@ -7,13 +7,13 @@ import {
 } from "react-router";
 import type { LinksFunction, MetaFunction } from "react-router";
 import "./globals.css";
+import { requestPolicy } from "~/lib/privacy-region.server.js";
 import { publicMetaConfig } from "~/lib/meta.server";
 import { CalendlyBookingDialog } from "~/components/calendly-badge";
 
 export function loader({ request }: { request: Request }) {
   const config = publicMetaConfig();
-  const gpc = request.headers.get("sec-gpc") === "1";
-  return { ads: config, gpc };
+  return { ads: config, policy: requestPolicy(request.headers) };
 }
 
 export const links: LinksFunction = () => [

@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 import { env } from "node:process";
 import { measurementEnabled } from "./meta-config.server.js";
-import { consentCookie, events, getCookie, parseInvitee, matchCookie, uuid } from "./meta";
+import { adDecision, permitsMeasurement } from "./privacy-policy.js";
+import { requestPolicy } from "./privacy-region.server.js";
+import { events, getCookie, parseInvitee, matchCookie, uuid } from "./meta";
 
 export function publicMetaConfig() {
   const pixel = env.META_PIXEL_ID;
@@ -15,7 +17,7 @@ const digest = (value: string) => createHash("sha256").update(value).digest("hex
 
 // Never fetch a browser-supplied URL. Check both the scheduled event and
 // the specific invitee against the BTS event type before matching a booking.
-async function bookingEmail(event: string, invitee: string) {
+async function verifiedBooking(event: string, invitee: string, matchEmail: boolean) {
   const type = env.CALENDLY_BTS_EVENT_TYPE_ID;
   const token = env.CALENDLY_API_TOKEN;
   if (!type || !uuid.test(type) || !token) throw new Error("missing booking verification");
@@ -36,7 +38,9 @@ async function bookingEmail(event: string, invitee: string) {
       !(age >= -60000 && age <= 15 * 60000)) return null;
   if (typeof guest.email !== "string") return null;
   const email = guest.email.trim().toLowerCase();
-  return /^[^@\s]+@[^@\s]+$/.test(email) ? digest(email) : null;
+  if (!/^[^@\s]+@[^@\s]+$/.test(email)) return null;
+  // Regional eligibility alone never authorizes creating or sending a match hash.
+  return { emailHash: matchEmail ? digest(email) : undefined };
 }
 
 // Cap work per process, even when a caller rotates cookie IDs. Also apply
@@ -53,8 +57,10 @@ export async function receiveMetaEvent(request: Request) {
   const id = getCookie(cookies, matchCookie);
   const ua = headers.get("user-agent");
   if (!config) return 404;
-  if (headers.get("origin") !== config.origin || headers.get("sec-gpc") === "1" ||
-      getCookie(cookies, consentCookie) !== "allow" || !id || !uuid.test(id) || !ua) return 403;
+  // Re-evaluate the current request. A client cannot assert its own regional status.
+  const decision = adDecision(requestPolicy(headers), cookies);
+  if (headers.get("origin") !== config.origin || !permitsMeasurement(decision) ||
+      !id || !uuid.test(id) || !ua) return 403;
   const size = Number(headers.get("content-length"));
   if (headers.get("content-type") !== "application/json" || size < 1 || !(size <= 1024)) return 400;
   const body = await request.json().catch(() => null);
@@ -91,9 +97,9 @@ export async function receiveMetaEvent(request: Request) {
   let provider = "Calendly";
   try {
     if (name === "Schedule" && match) {
-      const em = await bookingEmail(match.event, match.guest);
-      if (!em) return 400;
-      user.em = em;
+      const booking = await verifiedBooking(match.event, match.guest, decision === "allow");
+      if (!booking) return 400;
+      if (booking.emailHash) user.em = booking.emailHash;
     }
     provider = "Meta";
     const result = await fetch("https://graph.facebook.com/v27.0/" + config.pixel + "/events", {

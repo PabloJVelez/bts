@@ -52,3 +52,32 @@ test("preflight rejects the wrong destination, invalid flags, missing secrets an
     if (pinned) assert.deepEqual(failures, [key]);
   }
 });
+
+test("preflight rejects unsafe regional configuration without printing keys or locations", () => {
+  for (const [key, value] of [
+    ["META_PRIVACY_MODE", "automatic"], ["META_DEFAULT_POLICY", "opt-out"],
+    ["META_OPT_OUT_REGIONS", "US-TX,*"], ["META_PRIVACY_EDGE_KEY", "synthetic-secret"],
+  ]) {
+    const result = check({
+      META_PRIVACY_MODE: "regional", META_OPT_OUT_REGIONS: "US-TX", META_PRIVACY_EDGE_KEY: "b".repeat(64),
+      [key]: value,
+    });
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes(key));
+    assert.doesNotMatch(result.stdout + result.stderr, /b{64}|US-TX/);
+  }
+});
+
+test("preflight distinguishes an empty rollout from approved test fixtures", {
+  skip: !pinned && "Supply the two approved destination IDs to check the positive path",
+}, () => {
+  for (const regions of ["", "US-TX"]) {
+    const result = check({
+      META_PRIVACY_MODE: "regional", META_DEFAULT_POLICY: "opt-in", META_OPT_OUT_REGIONS: regions,
+      META_PRIVACY_EDGE_KEY: regions ? "b".repeat(64) : "",
+    });
+    assert.equal(result.status, 0);
+    assert.ok(result.stdout.includes("Regional default-on entries: " + (regions ? 1 : 0)));
+    assert.doesNotMatch(result.stdout + result.stderr, /b{64}|US-TX/);
+  }
+});

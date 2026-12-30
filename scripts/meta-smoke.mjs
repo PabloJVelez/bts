@@ -8,7 +8,15 @@ import express from "express";
 import { createRequestHandler } from "@react-router/express";
 import * as build from "../build/server/index.js";
 
+// Model the source of trusted headers only at the test server, never in browser data.
+const edgeKey = "a".repeat(64);
+const trusted = { "cf-ipcountry": "US", "cf-region-code": "TX", "x-bts-edge-auth": edgeKey };
+let edgeHeaders = {};
 const app = express();
+app.use((req, _res, next) => {
+  Object.assign(req.headers, edgeHeaders);
+  next();
+});
 app.use(express.static("build/client"));
 app.all("*", createRequestHandler({ build, mode: "production" }));
 const server = app.listen(0, "127.0.0.1");
@@ -23,6 +31,7 @@ const hash = s => createHash("sha256").update(s).digest("hex");
 Object.assign(process.env, {
   META_MEASUREMENT_ENABLED: "true", META_SITE_ORIGIN: origin, META_PIXEL_ID: "", META_CAPI_TOKEN: "mock-capi",
   META_TEST_EVENT_CODE: "TEST123", META_TRUST_CF_IP: "false",
+  META_PRIVACY_MODE: "opt-in", META_DEFAULT_POLICY: "opt-in", META_OPT_OUT_REGIONS: "", META_PRIVACY_EDGE_KEY: "",
   CALENDLY_BTS_EVENT_TYPE_ID: typeId, CALENDLY_API_TOKEN: "mock-calendar",
 });
 const deliveries = [], errors = [], attempts = [], requests = [];
@@ -67,8 +76,8 @@ async function until(check) {
   assert.fail("Timed out: " + check + "; errors: " + errors.join("; "));
 }
 let browser;
-async function open({ mobile = false, gpc = false, gpcHeader = false, saved = false, blocked = false, broken = false, query = "fbclid=AbC_test-42" } = {}) {
-  const p = await browser.newPage({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
+async function open({ mobile = false, gpc = false, gpcHeader = false, saved = false, storageState, blocked = false, broken = false, query = "fbclid=AbC_test-42" } = {}) {
+  const p = await browser.newPage({ storageState, viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
   p.setDefaultTimeout(5000);
   p.on("pageerror", e => errors.push(e.message));
   if (gpc) await p.addInitScript(() => Object.defineProperty(navigator, "globalPrivacyControl", { value: true }));
@@ -98,12 +107,15 @@ async function open({ mobile = false, gpc = false, gpcHeader = false, saved = fa
     return route.abort();
   });
   const res = await p.goto(origin + "/?" + query);
-  assert.doesNotMatch(await res.text(), /mock-capi|mock-calendar|TEST123/);
+  const html = await res.text();
+  assert.doesNotMatch(html, /mock-capi|mock-calendar|TEST123|x-bts-edge-auth|US-TX/);
+  assert.equal(html.includes(edgeKey), false);
   await p.waitForFunction(() => document.readyState === "complete");
   await p.evaluate(() => new Promise(resolve => requestIdleCallback(() => resolve(true))));
   assert.equal(await p.locator(".booking-frame, link[href='https://calendly.com']").count(), 0);
   return p;
 }
+const isChoice = c => ["bts_ads", "bts_ads_v1"].includes(c.name);
 const choices = page => page.locator("footer").getByRole("button", { name: "Privacy Choices", exact: true });
 const privacyDialog = page => page.getByRole("dialog", { name: "Privacy Choices" });
 async function openChoices(page) {
@@ -146,7 +158,7 @@ try {
   await page.getByRole("button", { name: "Load Calendly here" }).click();
   await page.frameLocator(".booking-frame").getByText("Fake scheduler").waitFor();
   assert.equal(schedulerRequests.length, 1);
-  assert.equal((await page.context().cookies()).some(c => c.name === "bts_ads_v1"), false);
+  assert.equal((await page.context().cookies()).some(isChoice), false);
   await page.close();
   process.env.META_PIXEL_ID = pixel;
   for (const key of ["META_MEASUREMENT_ENABLED", "META_CAPI_TOKEN", "CALENDLY_API_TOKEN", "CALENDLY_BTS_EVENT_TYPE_ID"]) {
@@ -168,7 +180,7 @@ try {
   await page.keyboard.press("Escape");
   await privacyDialog(page).waitFor({ state: "hidden" });
   assert.equal(await choices(page).evaluate(e => e === document.activeElement), true);
-  assert.equal((await page.context().cookies()).some(c => c.name === "bts_ads_v1"), false);
+  assert.equal((await page.context().cookies()).some(isChoice), false);
   const undecided = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
   await undecided.hover();
   await undecided.focus();
@@ -179,7 +191,7 @@ try {
   page = await open();
   await page.goto(origin + "/privacy");
   await choices(page).waitFor();
-  await page.getByText(/Meta ad measurement is off by default/).waitFor();
+  await page.getByText(/Meta ad measurement is off unless/).waitFor();
   await openChoices(page);
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.waitForTimeout(1100);
@@ -191,7 +203,7 @@ try {
   assert.equal(await page.getByRole("button", { name: "Decline" }).count(), 0);
   await openChoices(page);
   await page.getByRole("button", { name: "Decline" }).click();
-  assert.equal((await page.context().cookies()).find(c => c.name === "bts_ads_v1")?.value, "deny");
+  assert.match((await page.context().cookies()).find(c => c.name === "bts_ads")?.value ?? "", /^v2\.deny\.\d{13}$/);
   await page.reload();
   await choices(page).waitFor();
   assert.equal(await privacyDialog(page).count(), 0);
@@ -220,7 +232,9 @@ try {
   await allowAds(page);
   await until(() => deliveries.length === 1);
   assert.equal(deliveries[0].event_name, "PageView");
-  const cookies = await page.context().cookies();
+  const savedAllow = await page.context().storageState();
+  const cookies = savedAllow.cookies;
+  assert.match(cookies.find(c => c.name === "bts_ads")?.value ?? "", /^v2\.allow\.\d{13}$/);
   const id = cookies.find(c => c.name === "bts_mid").value;
   const cookie = cookies.map(c => c.name + "=" + c.value).join("; ");
   const init = (await queue(page)).find(([command]) => command === "init");
@@ -356,6 +370,141 @@ try {
   console.log("PASS footer-only choices, close without consent, mobile saved opt-in, GPC overrides");
   assert.deepEqual(errors, []);
   console.log("PASS broken SDK, no invented click, unexpected URL parameters and fragments suppressed");
+
+  // Reopen the actual v2 opt-in in a clean context before testing any overrides.
+  // Never use an empty cookie jar as evidence that GPC defeated saved consent.
+  const activity = () => [pixelRequests.length, requests.length, deliveries.length, schedulerRequests.length];
+  async function expectPair(page, before) {
+    await until(() => deliveries.length === before + 1);
+    const view = deliveries[before];
+    assert.equal(view.event_name, "PageView");
+    const pair = (await queue(page)).filter(x => x[1] === "PageView");
+    assert.equal(pair.length, 1);
+    assert.equal(pair[0][3].eventID, view.event_id);
+  }
+  let before = deliveries.length;
+  page = await open({ storageState: savedAllow });
+  await expectPair(page, before);
+  await page.close();
+  console.log("PASS a real v2 Allow restores one matched PageView without GPC");
+
+  // No real location data, edge key or provider settings are used.
+  process.env.META_PRIVACY_MODE = "regional";
+  process.env.META_PRIVACY_EDGE_KEY = edgeKey;
+  edgeHeaders = trusted;
+  async function expectOff(options, message) {
+    const initial = activity();
+    const p = await open(options);
+    const dialog = await openChoices(p);
+    await dialog.getByText(message).waitFor();
+    await p.keyboard.press("Escape");
+    const button = p.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
+    await button.hover();
+    await button.focus();
+    await button.click();
+    if (options.gpc || options.gpcHeader || options.storageState) await checkExternalOnly(p);
+    else await p.getByRole("button", { name: "Load Calendly here" }).waitFor();
+    await wait(650);
+    assert.equal((await queue(p)).length, 0);
+    assert.deepEqual(activity(), initial);
+    await p.close();
+  }
+  const off = "Meta ad measurement is off.";
+  await expectOff({}, off);
+  process.env.META_OPT_OUT_REGIONS = "US-TX";
+  for (edgeHeaders of [{}, { ...trusted, "cf-region-code": "WA" }, { ...trusted, "x-bts-edge-auth": "c".repeat(64) }]) {
+    await expectOff({}, off);
+  }
+  console.log("PASS empty approval list, missing edge, unapproved region and bad edge key all require opt-in");
+
+  edgeHeaders = trusted;
+  before = deliveries.length;
+  page = await open();
+  await expectPair(page, before);
+  const regionCookies = await page.context().cookies();
+  assert.equal(regionCookies.some(isChoice), false);
+  const regionCookie = regionCookies.map(c => c.name + "=" + c.value).join("; ");
+  assert.match(regionCookie, /bts_mid=/);
+  const dialog = await openChoices(page);
+  await dialog.getByText(/Measurement is on by default in your region/).waitFor();
+  await page.keyboard.press("Escape");
+  const regionCTA = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
+  const calendarCount = schedulerRequests.length;
+  await regionCTA.hover();
+  await regionCTA.focus();
+  await regionCTA.click();
+  await page.getByRole("button", { name: "Load Calendly here" }).waitFor();
+  await until(() => deliveries.length === before + 2);
+  assert.equal(deliveries.at(-1).event_name, "BookingOpened");
+  assert.equal(await page.locator(".booking-frame").count(), 0);
+  assert.equal(schedulerRequests.length, calendarCount);
+  assert.equal((await page.context().cookies()).some(isChoice), false);
+
+  // Neither a client claim nor a stale page can override the current server policy.
+  const fake = { name: "PageView", eventId: randomUUID(), regional: true };
+  edgeHeaders = {};
+  assert.equal((await post(fake, { cookie: regionCookie })).status, 403);
+  edgeHeaders = trusted;
+  assert.equal((await post(fake, { cookie: regionCookie, "sec-gpc": "1" })).status, 403);
+  assert.equal((await post(fake, { cookie: regionCookie + "; bts_ads_v1=deny" })).status, 403);
+  validBooking = true;
+  overrides = {};
+  const regionInvitee = event + "/invitees/" + randomUUID();
+  await page.getByRole("button", { name: "Load Calendly here" }).click();
+  await page.frameLocator(".booking-frame").getByText("Fake scheduler").waitFor();
+  const scheduler = page.frames().find(f => f.url().startsWith("https://calendly.com/"));
+  await scheduler.evaluate(uri => parent.postMessage({
+    event: "calendly.event_scheduled", payload: { invitee: { uri } },
+  }, "*"), regionInvitee);
+  await until(async () => (await queue(page)).some(x => x[1] === "Schedule"));
+  const booking = deliveries.at(-1);
+  assert.equal(booking.event_id, hash(regionInvitee));
+  assert.equal(booking.event_name, "Schedule");
+  assert.equal(booking.user_data.em, undefined);
+  assert.equal((await queue(page)).find(x => x[1] === "Schedule")[3].eventID, booking.event_id);
+  assert.equal((await page.context().cookies()).some(isChoice), false);
+  await page.keyboard.press("Escape");
+  await allowAds(page);
+  await wait(650);
+  assert.equal(deliveries.length, before + 3);
+  assert.equal((await queue(page)).filter(x => x[1] === "PageView").length, 1);
+  assert.match((await page.context().cookies()).find(isChoice).value, /^v2\.allow\./);
+  await page.close();
+  console.log("PASS trusted mock region: matched events, no invented consent, no preload or email matching, no duplicate on Allow");
+
+  for (const signal of [{ gpc: true }, { gpcHeader: true }]) {
+    await expectOff(signal, /Global Privacy Control/);
+    await expectOff({ ...signal, storageState: savedAllow }, /Global Privacy Control/);
+  }
+  console.log("PASS browser and HTTP GPC independently override both an eligible region and a real saved Allow");
+
+  before = deliveries.length;
+  page = await open({ mobile: true });
+  await expectPair(page, before);
+  await openChoices(page);
+  await Promise.all([page.waitForNavigation(), page.getByRole("button", { name: "Decline" }).click()]);
+  await choices(page).waitFor();
+  const savedDeny = await page.context().storageState();
+  assert.equal(savedDeny.cookies.some(c => ["_fbp", "_fbc", "bts_mid"].includes(c.name)), false);
+  const refused = savedDeny.cookies.find(isChoice);
+  assert.match(refused.value, /^v2\.deny\./);
+  assert.equal((await post(fake, { cookie: regionCookie + "; bts_ads=" + refused.value })).status, 403);
+  assert.equal((await queue(page)).length, 0);
+  await page.close();
+  await expectOff({ storageState: savedDeny }, off);
+  assert.equal(deliveries.length, before + 1);
+  console.log("PASS mobile opt-out clears identifiers, blocks the relay and persists across visits in an eligible region");
+
+  const initial = activity();
+  process.env.META_MEASUREMENT_ENABLED = "false";
+  page = await open({ storageState: savedAllow });
+  assert.equal((await post(fake, { cookie })).status, 404);
+  await wait(650);
+  assert.deepEqual(activity(), initial);
+  assert.equal((await queue(page)).length, 0);
+  await page.close();
+  assert.deepEqual(errors, []);
+  console.log("PASS kill switch overrides both a trusted region and a saved opt-in");
 } finally {
   await browser?.close();
   global.fetch = nativeFetch;
