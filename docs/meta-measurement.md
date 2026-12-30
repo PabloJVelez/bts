@@ -15,7 +15,7 @@ Use the existing behindthesaute [business portfolio](https://business.facebook.c
 
 ## Privacy decisions and regional rollout
 
-There is no automatic banner or booking consent prompt. The footer **Privacy Choices** dialog shows the current setting, whether it is a regional default, and the Allow and Decline actions. Booking does not require ad measurement. This is a first-party implementation, not a legal determination of where default-on advertising is permitted.
+There is no automatic banner or booking consent prompt. The footer **Privacy Choices** dialog shows the current setting, whether it is a regional default, and normally offers Allow and Decline. When sharing is enabled, the adjacent **Meta ad sharing** link leads directly to the same explanation and withdrawal instructions as the dialog’s privacy link. Booking does not require ad measurement. This is a first-party implementation, not a legal determination of where default-on advertising is permitted.
 
 1. The measurement switch and valid destination configuration are required. The browser checks the site origin and landing URL. The server independently evaluates each event using its own headers, cookies and origin checks, never a policy supplied in the event body.
 2. Global Privacy Control wins over every choice and region. Either `navigator.globalPrivacyControl` or `Sec-GPC: 1` suppresses browser activity and the browser's relay call. The server checks the HTTP signal independently.
@@ -41,6 +41,10 @@ Only the footer dialog changes. In the local Texas fixture, a visitor without a 
 
 The preview requires exactly `META_SIMPLE_CHOICE_REGION=US-TX`, verified Texas metadata, signed origin enforcement, opt-in mode and an empty default-on list. Never use `META_OPT_OUT_REGIONS` to change buttons. Leave the preview unset in production pending a separate review of eligibility, disclosure wording and equal-choice requirements. A location hint is not evidence of residence or legal approval. Unsetting the preview restores the standard layout without changing existing preferences.
 
+- **Before release:** confirm the effective date and copy, review the extra interaction needed to save a denial, and record the decision for the specific state. A close is not a saved denial. Do not assume a business exemption applies to a visitor traveling from another jurisdiction.
+- **Configuration check:** run `node scripts/meta-preflight.mjs` with the intended runtime settings. Require zero default-on entries and the expected simplified-choice flag. The check rejects unrecognized states, multi-state values, missing origin enforcement, invalid keys and any mixing with regional defaults. Invalid preview settings at request time leave standard controls in place. This flag cannot grant tracking rights.
+- **Acceptance:** the signed-fixture test covers 50 states and DC with the flag both unset and configured; the browser suite checks disclosure navigation, GPC, saved choices, matched events and withdrawal. No test authorizes or activates a jurisdiction.
+
 ## Trusted location and rollout boundaries
 
 A regional default is an advertising decision, not evidence of consent. Keep the state list **empty** until owner review. Treat IP-derived location as an approximation, not a residence, age or business-context check. Unknown locations and unsupported jurisdictions require explicit opt-in. Keep the global off switch independent.
@@ -49,7 +53,7 @@ A regional default is an advertising decision, not evidence of consent. Keep the
 
 1. The Worker reads only Cloudflare's [request metadata](https://developers.cloudflare.com/workers/runtime-apis/request/#incomingrequestcfproperties) for the location, never a client-supplied geography header. It ignores unsupported methods, routes, hosts, missing metadata and requests with a privacy signal. It signs US state hints only for BTS pages, root/route loader data and the exact event endpoint. The browser's GPC check runs separately.
 2. It removes any incoming private proof headers, sends only a short-lived, route-bound HMAC proof to the origin, refuses to follow redirects and strips any echoed proof headers. The proof contains a state and timestamp, never an IP, cookie, query, event or personal identifier. The signing key does not travel with requests. Do not log the proof or header values. This is a short-lived location hint, not authentication of the visitor; do not use it as a login, consent record or access token.
-3. The server checks the host, method, path, timestamp (30 seconds, at most 5 seconds future skew), state allowlist and signature. A missing, stale or invalid proof always leaves the default off. Static header secrets from the prior design do not enable tracking. A location is never sent back to the browser. The relay re-evaluates each request; it cannot rely on the earlier page decision.
+3. The server checks the host, method, path, timestamp (30 seconds, at most 5 seconds future skew), state allowlist and signature. A missing, stale or invalid proof always leaves the default off. Static header secrets from the prior design do not enable tracking. The browser receives boolean decisions, not a state code or proof. A single-state layout can indirectly reveal that a coarse location matched. Do not log those decisions as audience data. The relay re-evaluates each request; it cannot rely on the earlier page decision.
 
 ### Release sequence (requires authorization)
 

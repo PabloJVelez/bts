@@ -126,6 +126,7 @@ async function open({ mobile = false, gpc = false, gpcHeader = false, saved = fa
 }
 const isChoice = c => ["bts_ads", "bts_ads_v1"].includes(c.name);
 const choices = page => page.locator("footer").getByRole("button", { name: "Privacy Choices", exact: true });
+const adDisclosure = page => page.locator("footer").getByRole("link", { name: "Meta ad sharing", exact: true });
 const privacyDialog = page => page.getByRole("dialog", { name: /^(Privacy Choices|Cookies & Privacy)$/ });
 async function openChoices(page) {
   const trigger = choices(page);
@@ -136,7 +137,7 @@ async function openChoices(page) {
   await dialog.waitFor();
   const bounds = await dialog.boundingBox();
   assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width);
-  assert.equal(await dialog.getByRole("link", { name: "Privacy Policy" }).getAttribute("href"), "/privacy");
+  assert.equal(await dialog.getByRole("link", { name: "Privacy Policy" }).getAttribute("href"), "/privacy#ad-privacy");
   return dialog;
 }
 async function allowAds(page) {
@@ -404,6 +405,7 @@ try {
   const activity = () => [pixelRequests.length, requests.length, deliveries.length, schedulerRequests.length];
   async function expectPair(page, before) {
     await until(() => deliveries.length === before + 1);
+    assert.equal(await adDisclosure(page).getAttribute("href"), "/privacy#ad-privacy");
     const view = deliveries[before];
     assert.equal(view.event_name, "PageView");
     const pair = (await queue(page)).filter(x => x[1] === "PageView");
@@ -423,6 +425,8 @@ try {
   async function expectOff(options, message) {
     const initial = activity();
     const p = await open(options);
+    await choices(p).waitFor();
+    assert.equal(await adDisclosure(p).count(), 0);
     const dialog = await openChoices(p);
     await dialog.getByText(message).waitFor();
     await p.keyboard.press("Escape");
@@ -557,6 +561,25 @@ try {
   console.log("PASS simplified controls fall back for CA and missing or invalid proof, honor GPC and preserve booking without ads");
 
   page = await open({ mobile: true });
+  for (const from of ["home", "privacy"]) {
+    const panel = await openChoices(page);
+    await panel.getByRole("link", { name: "Privacy Policy" }).click();
+    await page.waitForURL(origin + "/privacy#ad-privacy");
+    await privacyDialog(page).waitFor({ state: "hidden" });
+    const section = page.locator("#ad-privacy");
+    await section.getByText(/Choose Learn more, then Keep off/).waitFor();
+    await section.getByText(/Choose Decline to stop future BTS ad sharing/).waitFor();
+    await page.waitForFunction(() => {
+      const y = document.querySelector("#ad-privacy h2").getBoundingClientRect().top;
+      return y >= document.querySelector("header").getBoundingClientRect().bottom && y < window.innerHeight;
+    });
+    assert.equal((await page.context().cookies()).some(isChoice), false, from);
+    assert.deepEqual(activity(), quiet, from);
+  }
+  await page.close();
+  console.log("PASS mobile disclosure link reaches the instructions from home and the privacy page without opting in");
+
+  page = await open({ mobile: true });
   const invite = await openChoices(page);
   const learn = invite.getByRole("button", { name: "Learn more" });
   const keepOff = invite.getByRole("button", { name: "Keep off" });
@@ -597,6 +620,7 @@ try {
   await Promise.all([page.waitForNavigation(), prompt.getByRole("button", { name: "Decline" }).click()]);
   await choices(page).waitFor();
   const withdrawn = await page.context().storageState();
+  assert.equal(await adDisclosure(page).count(), 0);
   assert.match(withdrawn.cookies.find(isChoice).value, /^v2\.deny\./);
   assert.equal(withdrawn.cookies.some(isMatch), false);
   assert.equal((await queue(page)).length, 0);

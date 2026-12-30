@@ -61,7 +61,7 @@ export function LegalPage({ page }: LegalPageProps) {
             <div className="rounded-xl border border-border/80 bg-card p-6 shadow-sm shadow-black/5 sm:p-8 lg:p-10">
               <div className="space-y-9">
                 {page.sections.map((section) => (
-                  <section key={section.title}>
+                  <section key={section.title} id={section.id} className={section.id ? "scroll-mt-24" : undefined}>
                     <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
                       {section.title}
                     </h2>

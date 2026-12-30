@@ -1,6 +1,7 @@
 export type LegalPageSlug = "terms" | "privacy" | "cancellation-policy" | "security";
 
 type LegalSection = {
+  id?: string;
   title: string;
   body?: string[];
   bullets?: string[];
@@ -185,7 +186,7 @@ export const legalPages: Record<LegalPageSlug, LegalPageContent> = {
     eyebrow: "Privacy",
     description:
       "How BTS handles chef business data, booking inquiry data, payment-related data, site analytics, and support information.",
-    effectiveDate: "December 29, 2026",
+    effectiveDate: "December 30, 2026",
     sections: [
       {
         title: "1. Overview",
@@ -221,13 +222,16 @@ export const legalPages: Record<LegalPageSlug, LegalPageContent> = {
         ],
       },
       {
+        id: "ad-privacy",
         title: "5. Sharing Information",
         body: [
           "BTS shares information only as needed to operate the service, support chefs and event clients, process payments, host the site, send emails, provide analytics, measure and improve ads as described below, prevent abuse, comply with law, or handle disputes.",
-          "Meta ad measurement is off unless you choose Allow or you are in a region where we have enabled it by default. We use approximate country and state information from our network provider to apply this setting. If we cannot verify the region, we require your opt-in. A regional default is not a record of your consent. Open Privacy Choices in the footer to check your setting or opt out. When measurement is on, we use the Meta Pixel and Conversions API to share visits, demo clicks, call scheduling activity, page URLs, browser details, IP address and cookie and click identifiers with Meta. Only if you choose Allow and Calendly confirms a booking may we also send a one-way hash of your booking email to help Meta match your account. Hashing does not make it anonymous. We do not include chef client inquiries, menus, payment information or booking notes in these events.",
-          "Third parties, including Meta, may use pixels, cookies and similar technologies to collect or receive information from our site and elsewhere on the internet. Meta may combine this information with other activity to measure, target and deliver ads. To opt out of future BTS sharing for these purposes on this browser, open Privacy Choices in the footer and select Decline. You can also manage ad personalization through Meta’s Ad preferences. Declining here does not change your settings on other sites.",
-          "Your choices apply to this browser. We honor Global Privacy Control even if you previously allowed measurement. When you choose Allow or Decline, we store your choice, its date and the policy version in a cookie for up to 180 days. When measurement is on, BTS may store a random browser identifier and an ad click identifier for up to 90 days. Meta may set its own cookies.",
-          "Calendly provides our sales call calendar. It receives browser and network information when it loads and the details you submit when booking. It may use cookies and load scripts from Meta and Google. Only if you choose Allow may the calendar load when you hover over or focus a booking button. Otherwise we wait for you to choose Calendly. If you decline ads or signal Global Privacy Control, we offer a link to Calendly instead of embedding it. Calendly’s own privacy practices apply on its website. You can always schedule by email using the address below without using Calendly.",
+          "Meta ad measurement is off unless you opt in or we have enabled it by default in your region. We use approximate country and state information from our network provider to apply this setting. If we cannot verify the region, we require your opt-in. A regional default is not a record of your consent. Open Privacy Choices in the footer to check or change your setting.",
+          "Allow or Accept turns on Meta ad tracking. Choose Decline to stop future BTS ad sharing on this browser. If you see Accept, tracking is already off. Choose Learn more, then Keep off to save that choice. Closing the dialog does not change your setting. You can book either way.",
+          "When measurement is on, we use the Meta Pixel and Conversions API to share visits, demo clicks, call scheduling activity, page URLs, browser details, IP address and cookie and click identifiers with Meta. Only if you opt in and Calendly confirms a booking may we also send a one-way hash of your booking email to help Meta match your account. Hashing does not make it anonymous. We do not include chef client inquiries, menus, payment information or booking notes in these events.",
+          "Third parties, including Meta, may use pixels, cookies and similar technologies to collect or receive information from our site and elsewhere on the internet. Meta may combine this information with other activity to measure, target and deliver ads. You can also manage ad personalization through Meta’s Ad preferences. Declining here does not change your settings on other sites.",
+          "Your choices apply to this browser. We honor Global Privacy Control even if you previously allowed measurement. When you save a choice, we store it, its date and the policy version in a cookie for up to 180 days. When measurement is on, BTS may store a random browser identifier and an ad click identifier for up to 90 days. Meta may set its own cookies.",
+          "Calendly provides our sales call calendar. It receives browser and network information when it loads and the details you submit when booking. It may use cookies and load scripts from Meta and Google. Only if you opt in to ad tracking may the calendar load when you hover over or focus a booking button. Otherwise we wait for you to choose Calendly. If you decline ads or signal Global Privacy Control, we offer a link to Calendly instead of embedding it. Calendly’s own privacy practices apply on its website. You can always schedule by email using the address below without using Calendly.",
         ],
         bullets: [
           "Stripe for payment processing and connected-account flows",

@@ -5,6 +5,8 @@ import type { loader } from "~/root";
 import { permitsMeasurement, type AdDecision } from "~/lib/privacy-policy.js";
 import { chooseAds, preference, startMeasurement } from "~/lib/meta.client";
 
+const adPrivacyHref = "/privacy#ad-privacy";
+
 export function AdPreferences() {
   const { ads, policy, simpleChoice } = useRouteLoaderData<typeof loader>("root") ?? {
     ads: null, policy: { gpc: true, regional: false }, simpleChoice: false,
@@ -55,6 +57,11 @@ export function AdPreferences() {
 
   return (
     <>
+      {enabled && (
+        <a href={adPrivacyHref} className="text-sm font-medium text-footer-foreground underline underline-offset-4 hover:text-primary">
+          Meta ad sharing
+        </a>
+      )}
       <button
         type="button"
         aria-haspopup="dialog"
@@ -102,7 +109,12 @@ export function AdPreferences() {
               {invite ? "Learn more" : "Details"} <ChevronDown aria-hidden="true" size={14} className={expanded ? "rotate-180" : ""} />
             </button>
           )}
-          <a href="/privacy" aria-label="Privacy Policy" className="inline-flex min-h-11 items-center underline underline-offset-4">
+          <a
+            href={adPrivacyHref}
+            aria-label="Privacy Policy"
+            onClick={() => dialog.current?.close()}
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
+          >
             {invite ? "Privacy" : "Privacy Policy"}
           </a>
           {choice !== "gpc" && <span className="ml-auto text-muted-foreground">Tracking {enabled ? "on" : "off"}</span>}

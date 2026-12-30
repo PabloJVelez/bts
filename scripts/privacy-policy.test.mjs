@@ -56,6 +56,23 @@ test("the Texas invitation requires a verified location and never grants permiss
   assert.deepEqual(privacyPresentation(request(edge), { ...preview, ...fixture }, now), { policy: regional, simpleChoice: false });
 });
 
+test("one-state layout does not change measurement in any state or DC", async () => {
+  const regions = ("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT " +
+    "NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WI WV WY").split(" ");
+  assert.equal(new Set(regions).size, 51);
+  const base = { BTS_REQUIRE_EDGE: "true", META_PRIVACY_EDGE_KEY: key };
+  for (const regionCode of regions) {
+    const header = await signed({ ...cf, regionCode });
+    assert.ok(header, regionCode);
+    const req = request({ "x-bts-geo": header });
+    for (const flag of ["", "US-TX"]) {
+      const view = privacyPresentation(req, { ...base, META_SIMPLE_CHOICE_REGION: flag }, now);
+      assert.deepEqual(view, { policy: strict, simpleChoice: flag === "US-TX" && regionCode === "TX" }, regionCode);
+      assert.equal(adDecision(view.policy, ""), "pending");
+    }
+  }
+});
+
 test("only a signed, approved state enables the two-boolean regional decision", async () => {
   assert.deepEqual(regionalConfig({ ...fixture, META_OPT_OUT_REGIONS: "US-TX, US-TX" }).approved, ["US-TX"]);
   for (const regionCode of ["TX", "NY", "WA"]) {
