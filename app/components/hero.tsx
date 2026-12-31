@@ -29,9 +29,11 @@ export function Hero() {
         </div>
 
         <img
-          src="/images/hero-chef.jpg"
-          alt="Private chef plating an entrée"
-          className="mx-auto aspect-[2/1] w-full max-w-xl rounded-2xl object-cover shadow-lg shadow-black/5 lg:aspect-[4/3]"
+          src="/images/dinner-service.jpg"
+          width={1280}
+          height={1792}
+          alt="A row of plated starters ready for dinner service"
+          className="mx-auto aspect-[2/1] w-full max-w-xl rounded-2xl object-cover object-[50%_70%] shadow-lg shadow-black/5 lg:aspect-[4/3]"
           fetchPriority="high"
         />
       </div>

@@ -4,95 +4,73 @@ import { useEffect, useRef, useState } from "react";
 import Lenis from "lenis";
 import {
   motion,
-  useAnimationFrame,
   useMotionValueEvent,
   useScroll,
   useSpring,
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { CalendarDays, Clock3, FileCheck2, Link2, MessageSquare } from "lucide-react";
-import { Button } from "~/components/ui/button";
 import { WalkthroughButton } from "~/components/walkthrough-button";
-import { ChefCalendarExample } from "~/components/booking-example";
+import { Button } from "~/components/ui/button";
 import { useMediaQuery } from "~/components/use-media-query";
 import { DEMO_STOREFRONT_URL } from "~/lib/demo-storefront";
 
-type StoryScene = {
-  id: string;
-  eyebrow: string;
-  title: string;
-  line: string;
-  image: string;
-  video?: string;
-  videoRange?: [number, number];
-  imageAlt: string;
-  icon: typeof Clock3;
-  range: [number, number, number];
-};
-
+// One example throughout. See docs/landing-media.md for the original screens.
 const scenes = [
   {
-    id: "hot-inquiry",
-    eyebrow: "01",
+    id: "menu",
+    view: "Guest menu",
     title: "A guest explores your menus.",
-    line: "Share your branded link in a DM, email or bio.",
-    image: "/chefevethub-menus.png",
-    video: "/videos/menu-browsing.mp4?v=range-2",
-    videoRange: [0.11, 0.23],
-    imageAlt: "Chef menu storefront preview",
-    icon: Clock3,
-    range: [0, 0.1, 0.23],
+    line: "You share one link. Olivia picks your three-course Coastal Italian menu.",
+    image: "/images/booking/menu.png",
+    frame: "aspect-[358/326]",
+    alt: "The Coastal Italian menu with three courses and three signature dishes",
+    start: 0,
   },
   {
-    id: "request",
-    eyebrow: "02",
-    title: "One request holds the details.",
-    line: "See the menu, date, headcount, location and notes together.",
-    image: "/chefeventhub-request.png",
-    video: "/videos/event-request-scroll.mp4?v=range-2",
-    videoRange: [0.35, 0.48],
-    imageAlt: "Guided event request flow preview",
-    icon: MessageSquare,
-    range: [0.22, 0.34, 0.48],
+    id: "estimate",
+    view: "Guest request",
+    title: "A price for eight.",
+    line: "At $95 per guest, Olivia sees a $760 estimate before she sends the request.",
+    image: "/images/booking/estimate.png",
+    frame: "aspect-[280/173]",
+    alt: "Plated dinner estimate: $95 per person, $760 for eight guests",
+    start: 0.22,
   },
   {
-    id: "approval",
-    eyebrow: "03",
+    id: "review",
+    view: "Chef dashboard",
     title: "You decide.",
-    line: "Check the date, menu and headcount. Accept or decline the request.",
-    image: "/chefeventhub-admin-request.png",
-    video: "/videos/accept-event-scroll.mp4?v=range-2",
-    videoRange: [0.54, 0.72],
-    imageAlt: "Chef admin request approval preview",
-    icon: FileCheck2,
-    range: [0.46, 0.58, 0.72],
+    line: "Review the date, menu and headcount. The request stays pending until you accept or decline.",
+    image: "/images/booking/review.png",
+    frame: "aspect-[390/264] object-top",
+    alt: "Olivia’s pending event with controls to accept or reject her request",
+    start: 0.46,
   },
   {
     id: "payment",
-    eyebrow: "04",
+    view: "Guest email",
     title: "Your guest gets a payment link.",
-    line: "After approval, your guest can pay the deposit or buy tickets from the email.",
-    image: "/chefeventhub-request-accepted.png",
-    video: "/videos/accepted-email-scroll.mp4?v=range-2",
-    videoRange: [0.78, 0.9],
-    imageAlt: "Accepted request payment handoff preview",
-    icon: Link2,
-    range: [0.72, 0.82, 0.91],
+    line: "After approval, the email shows the $380 deposit and a link to buy four tickets.",
+    image: "/images/booking/payment.png",
+    frame: "aspect-[380/317]",
+    alt: "Payment email with the dinner total, minimum deposit and purchase link",
+    start: 0.7,
   },
   {
-    id: "admin-calendar",
-    eyebrow: "05",
+    id: "agenda",
+    view: "Chef calendar",
     title: "Plan the dinner.",
-    line: "Check payment status and plan prep and travel in your dashboard.",
-    image: "",
-    video: "/videos/admin-overview-scroll.mp4?v=range-2",
-    videoRange: [0.925, 1],
-    imageAlt: "Chef admin overview preview",
-    icon: CalendarDays,
-    range: [0.88, 0.92, 1],
+    line: "Olivia’s dinner is confirmed for 5 PM. Check payment status and plan prep and travel in your dashboard.",
+    image: "/images/booking/agenda.png",
+    // Frame the agenda entry, not the app toolbar or unused calendar space.
+    frame: "aspect-[390/106] object-[50%_54.3%]",
+    alt: "Olivia’s dinner listed as confirmed on December 29 at 5 PM",
+    start: 0.88,
   },
-] as const satisfies readonly StoryScene[];
+] as const;
+
+type Scene = (typeof scenes)[number];
 
 function useSpaceLikeScroll(enabled: boolean) {
   useEffect(() => {
@@ -120,325 +98,76 @@ function useSpaceLikeScroll(enabled: boolean) {
   }, [enabled]);
 }
 
-function useSceneOpacity(progress: MotionValue<number>, range: StoryScene["range"]) {
-  return useTransform(progress, range, [0, 1, 0]);
-}
-
-function ActiveSceneCaption({ scene, compact = false }: { scene: StoryScene; compact?: boolean }) {
-  return (
-    <motion.div
-      key={scene.id}
-      initial={{ y: 18, scale: 0.985 }}
-      animate={{ y: 0, scale: 1 }}
-      transition={{ duration: 0.35, ease: [0.22, 0.68, 0.35, 1] }}
-      className={`absolute left-0 right-0 z-30 ${compact ? "bottom-8 px-4" : "-bottom-4 px-8 md:px-10"}`}
-    >
-      <div className={`${compact ? "max-w-[min(92vw,360px)]" : "max-w-xs"} rounded-2xl border border-white/12 bg-[#111114]/92 p-3 text-white shadow-2xl shadow-black/30 backdrop-blur sm:p-4`}>
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f2a96f] text-[#111114]">
-            <scene.icon className="h-4 w-4" aria-hidden />
-          </span>
-          <span className="text-xs font-medium uppercase text-[#f2a96f]">
-            {scene.eyebrow}
-          </span>
-        </div>
-        <h3 className="mt-4 text-2xl font-serif font-semibold leading-tight text-white">
-          {scene.title}
-        </h3>
-        <p className="mt-3 text-sm leading-relaxed text-white/68">
-          {scene.line}
-        </p>
-      </div>
-    </motion.div>
-  );
-}
-
-function getActiveSceneIndex(value: number) {
-  if (value < 0.22) return 0;
-  if (value < 0.46) return 1;
-  if (value < 0.7) return 2;
-  if (value < 0.88) return 3;
-  return 4;
-}
-
-function ScrollScrubVideoPanel({
-  progress,
-  range,
-  scrubRange,
-  src,
-  fallback,
-  alt,
-}: {
-  progress: MotionValue<number>;
-  range: StoryScene["range"];
-  scrubRange?: StoryScene["videoRange"];
-  src: string;
-  fallback: string;
-  alt: string;
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const durationRef = useRef(0);
-  const [canScrub, setCanScrub] = useState(false);
-  const scrubProgress = useTransform(progress, scrubRange ?? [range[0], range[2]], [0, 1]);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    const markReady = () => {
-      durationRef.current = video.duration || 0;
-      setCanScrub(Boolean(durationRef.current));
-      setVideoTime(scrubProgress.get());
-    };
-
-    if (video.readyState >= 1 && video.duration) {
-      markReady();
-    }
-
-    video.addEventListener("loadedmetadata", markReady);
-    video.addEventListener("durationchange", markReady);
-
-    return () => {
-      video.removeEventListener("loadedmetadata", markReady);
-      video.removeEventListener("durationchange", markReady);
-    };
-  }, [src, scrubProgress]);
-
-  const setVideoTime = (value: number) => {
-    const video = videoRef.current;
-    const duration = durationRef.current;
-    if (!video || !duration) return;
-
-    // Reassigning currentTime while a seek is in flight restarts decoding and
-    // can leave Chromium and Safari permanently stuck on the first frame.
-    if (video.seeking) return;
-
-    const localProgress = Math.min(1, Math.max(0, value));
-    const targetTime = localProgress * duration;
-
-    if (Number.isFinite(targetTime) && Math.abs(video.currentTime - targetTime) > 0.04) {
-      video.currentTime = targetTime;
-    }
-  };
-
-  useAnimationFrame(() => {
-    setVideoTime(scrubProgress.get());
-  });
-
-  return (
-    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#f6f1ec]">
-      {fallback ? (
-        <img
-          src={fallback}
-          alt={alt}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${canScrub ? "opacity-0" : "opacity-100"}`}
-          loading="eager"
-          decoding="async"
-        />
-      ) : null}
-      <video
-        ref={videoRef}
-        src={src}
-        aria-label={alt}
-        muted
-        playsInline
-        preload="auto"
-        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${canScrub ? "opacity-100" : "opacity-0"}`}
-        onLoadedMetadata={(event) => {
-          durationRef.current = event.currentTarget.duration || 0;
-          setCanScrub(true);
-          setVideoTime(scrubProgress.get());
-        }}
-        onError={() => {
-          durationRef.current = 0;
-          setCanScrub(false);
-        }}
-      />
-    </div>
-  );
-}
-
-function StoryPanelMedia({
-  scene,
-  progress,
-  staticOnly = false,
-}: {
-  scene: StoryScene;
-  progress: MotionValue<number>;
-  staticOnly?: boolean;
-}) {
-  if (staticOnly) {
-    if (scene.image) {
-      return (
-        <img
-          src={scene.image}
-          alt={scene.imageAlt}
-          className="aspect-[16/10] w-full object-cover"
-          loading="eager"
-          decoding="async"
-        />
-      );
-    }
-
-    return <ChefCalendarExample />;
-  }
-
-  if (scene.video) {
-    return (
-      <ScrollScrubVideoPanel
-        progress={progress}
-        range={scene.range}
-        scrubRange={scene.videoRange}
-        src={scene.video}
-        fallback={scene.image}
-        alt={scene.imageAlt}
-      />
-    );
-  }
-
+function Capture({ scene }: { scene: Scene }) {
   return (
     <img
       src={scene.image}
-      alt={scene.imageAlt}
-      className="aspect-[16/10] w-full object-cover"
+      alt={scene.alt}
+      className={`block w-full rounded-xl object-cover ${scene.frame}`}
       loading="lazy"
       decoding="async"
+      draggable={false}
     />
   );
 }
 
-function ProductPanels({ progress, compact = false }: { progress: MotionValue<number>; compact?: boolean }) {
-  const stageScale = useTransform(progress, [0, 0.12, 0.92, 1], compact ? [0.94, 1, 1, 0.97] : [0.9, 1, 1, 0.96]);
-  const stageY = useTransform(progress, [0, 0.16, 0.9, 1], compact ? [24, 0, 0, -18] : [28, 0, 0, -24]);
-  const inquiryX = useTransform(progress, [0, 0.18, 0.34, 1], compact ? [0, 0, -92, -122] : [0, 0, -378, -438]);
-  const inquiryY = useTransform(progress, [0, 0.26, 0.48, 1], compact ? [0, 0, -14, -34] : [0, 0, -70, -112]);
-  const inquiryScale = useTransform(progress, [0, 0.26, 0.48, 1], [1, 1, 0.72, 0.58]);
-  const requestX = useTransform(progress, [0.18, 0.31, 0.5, 1], compact ? [118, 0, -96, -126] : [438, 0, -390, -450]);
-  const requestY = useTransform(progress, [0.18, 0.34, 0.58, 1], compact ? [18, 0, 4, -20] : [8, 0, -36, -76]);
-  const requestScale = useTransform(progress, [0.18, 0.34, 0.58, 1], [0.98, 1, 0.72, 0.58]);
-  const adminX = useTransform(progress, [0.44, 0.55, 0.74, 1], compact ? [118, 0, -92, -122] : [438, 0, -402, -462]);
-  const adminY = useTransform(progress, [0.44, 0.58, 0.78, 1], compact ? [20, 0, 20, 0] : [8, 0, 0, -36]);
-  const adminScale = useTransform(progress, [0.44, 0.58, 0.78, 1], [0.98, 1, 0.72, 0.58]);
-  const paymentX = useTransform(progress, [0.7, 0.8, 0.92, 1], compact ? [116, 0, -78, -108] : [438, 0, -384, -444]);
-  const paymentY = useTransform(progress, [0.7, 0.82, 0.92, 1], compact ? [22, 0, 32, 20] : [10, 0, 28, 0]);
-  const paymentScale = useTransform(progress, [0.7, 0.82, 0.92, 1], [0.98, 1, 0.74, 0.62]);
-  const calendarX = useTransform(progress, [0.86, 0.92, 1], compact ? [118, 0, 0] : [438, 0, 0]);
-  const calendarY = useTransform(progress, [0.86, 0.92, 1], compact ? [24, 0, 0] : [10, 0, 0]);
-  const calendarScale = useTransform(progress, [0.86, 0.92, 1], [0.98, 1, 1]);
-  // Fade out the previous screen completely so it cannot show through on a phone.
-  const inquiryOpacity = useTransform(progress, [0.20, 0.24], [1, 0]);
-  const requestOpacity = useTransform(progress, [0.20, 0.24, 0.44, 0.48], [0, 1, 1, 0]);
-  const adminOpacity = useTransform(progress, [0.44, 0.48, 0.68, 0.72], [0, 1, 1, 0]);
-  const paymentOpacity = useTransform(progress, [0.68, 0.72, 0.86, 0.88], [0, 1, 1, 0]);
-  // Keep the calendar text at full contrast even if scrolling stops mid-transition.
-  const calendarOpacity = useTransform(progress, value => getActiveSceneIndex(value) === 4 ? 1 : 0);
-  const screenPosition = compact
-    ? "inset-x-0 mx-auto top-[14%] w-[min(92%,50svh)]"
-    : "left-[19%] top-[12%] w-[62%]";
-  const connectorScale = useTransform(progress, [0.12, 0.92], [0, 1]);
+function sceneAt(value: number) {
+  // Select the caption and its capture together, even if the visitor stops mid-scroll.
+  return scenes.reduce<Scene>((current, scene) => value >= scene.start ? scene : current, scenes[0]);
+}
 
+function Panel({ scene, active, progress }: { scene: Scene; active: boolean; progress: MotionValue<number> }) {
+  const y = useTransform(progress, [scene.start, scene.start + 0.06], [16, 0]);
   return (
     <motion.div
-      style={{ scale: stageScale, y: stageY }}
-      className="relative mx-auto h-[min(74svh,740px)] w-full max-w-[1240px] overflow-hidden rounded-[28px] border border-white/12 bg-[#18181c] shadow-2xl shadow-black/40"
+      data-panel={scene.id}
+      className="absolute inset-x-0 top-1/2 -translate-y-1/2 overflow-hidden rounded-xl shadow-xl"
+      style={{ opacity: active ? 1 : 0, y }}
     >
-      <div className="flex h-12 items-center justify-between border-b border-white/10 px-5">
-        <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
-          <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
-          <span className="h-3 w-3 rounded-full bg-[#28c840]" />
-        </div>
-        <span className="text-xs font-medium text-white/75">BTS booking system</span>
-      </div>
-
-      <div className="absolute inset-x-8 top-1/2 hidden h-px origin-left bg-[#f2a96f]/45 lg:block">
-        <motion.span
-          style={{ scaleX: connectorScale }}
-          className="block h-px origin-left bg-[#f2a96f]"
-        />
-      </div>
-
-      <motion.div
-        style={{ opacity: inquiryOpacity, x: inquiryX, y: inquiryY, scale: inquiryScale }}
-        className={`${screenPosition} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
-      >
-        <StoryPanelMedia scene={scenes[0]} progress={progress} staticOnly={compact} />
-      </motion.div>
-
-      <motion.div
-        style={{ opacity: requestOpacity, x: requestX, y: requestY, scale: requestScale }}
-        className={`${screenPosition} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
-      >
-        <StoryPanelMedia scene={scenes[1]} progress={progress} staticOnly={compact} />
-      </motion.div>
-
-      <motion.div
-        style={{ opacity: adminOpacity, x: adminX, y: adminY, scale: adminScale }}
-        className={`${screenPosition} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
-      >
-        <StoryPanelMedia scene={scenes[2]} progress={progress} staticOnly={compact} />
-      </motion.div>
-
-      <motion.div
-        style={{ opacity: paymentOpacity, x: paymentX, y: paymentY, scale: paymentScale }}
-        className={`${screenPosition} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
-      >
-        <StoryPanelMedia scene={scenes[3]} progress={progress} staticOnly={compact} />
-      </motion.div>
-
-      <motion.div
-        style={{ opacity: calendarOpacity, x: calendarX, y: calendarY, scale: calendarScale }}
-        className={`${compact ? "left-[4%] top-14 w-[92%]" : "left-[19%] top-[12%] w-[62%]"} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
-      >
-        <StoryPanelMedia scene={scenes[4]} progress={progress} staticOnly={compact} />
-      </motion.div>
-
+      <Capture scene={scene} />
     </motion.div>
   );
 }
 
-function ProgressPill({ progress, range }: { progress: MotionValue<number>; range: StoryScene["range"] }) {
-  const opacity = useSceneOpacity(progress, range);
-  return (
-    <motion.span
-      style={{ opacity }}
-      className="h-1.5 w-8 rounded-full bg-[#f2a96f]"
-    />
-  );
-}
-
-function TimelineStage({ compact = false }: { compact?: boolean }) {
+function TimelineStage({ compact }: { compact: boolean }) {
   const target = useRef<HTMLDivElement>(null);
-  const [activeSceneIndex, setActiveSceneIndex] = useState<ReturnType<typeof getActiveSceneIndex>>(0);
-  const { scrollYProgress } = useScroll({
-    target,
-    offset: ["start start", "end end"],
-  });
+  const [active, setActive] = useState<Scene>(scenes[0]);
+  const { scrollYProgress } = useScroll({ target, offset: ["start start", "end end"] });
   const progress = useSpring(scrollYProgress, {
     stiffness: compact ? 130 : 170,
     damping: compact ? 32 : 38,
     restDelta: 0.0005,
   });
 
-  useMotionValueEvent(progress, "change", (value) => {
-    setActiveSceneIndex((current) => {
-      const next = getActiveSceneIndex(value);
-      return current === next ? current : next;
-    });
-  });
+  useMotionValueEvent(progress, "change", (value) => setActive(sceneAt(value)));
+  const step = scenes.indexOf(active) + 1;
 
   return (
-    <div ref={target} className={`relative ${compact ? "h-[720svh]" : "h-[700svh]"}`}>
-      <div className="sticky top-0 flex h-svh items-center overflow-hidden px-4 py-6 sm:px-6 lg:px-8">
-        <div className="relative mx-auto flex w-full max-w-7xl flex-col items-center">
-          <ProductPanels progress={progress} compact={compact} />
-
-          <ActiveSceneCaption scene={scenes[activeSceneIndex]} compact={compact} />
-
-          <div className="pointer-events-none absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 gap-2">
-            {scenes.map((scene) => (
-              <ProgressPill key={scene.id} progress={progress} range={scene.range} />
-            ))}
+    <div ref={target} className="relative h-[480svh]">
+      <div className="sticky top-0 flex h-svh items-center justify-center overflow-hidden px-4 pt-14 sm:px-6 lg:px-8">
+        <div className="mx-auto grid w-full max-w-[31rem] items-center gap-5 lg:max-w-5xl lg:grid-cols-2 lg:gap-16">
+          <div className="rounded-2xl border border-white/15 bg-[#202024] p-3 sm:p-5 lg:order-last">
+            <div className="flex items-center justify-between gap-2 border-b border-white/15 pb-3 text-xs font-medium text-white/80 sm:text-sm">
+              <span>{active.view}</span>
+              <span>Sample booking</span>
+            </div>
+            <div className="relative mx-auto mt-3 h-[min(36svh,22rem)] w-full max-w-[min(37svh,23rem)] lg:h-[min(53svh,26rem)] lg:max-w-[min(54svh,27rem)]">
+              {scenes.map((scene) => (
+                <Panel key={scene.id} scene={scene} active={scene === active} progress={progress} />
+              ))}
+            </div>
+          </div>
+          <div className="min-h-48 px-1 sm:min-h-52 lg:min-h-0">
+            <div className="mb-3 flex items-center gap-3 text-sm font-medium tabular-nums text-[#f2a96f] lg:mb-5">
+              <span>0{step} / 0{scenes.length}</span>
+              <div className="flex gap-1.5">
+                {scenes.map((scene) => (
+                  <span key={scene.id} className={`h-1 w-6 rounded-full ${scene === active ? "bg-[#f2a96f]" : "bg-white/25"}`} />
+                ))}
+              </div>
+            </div>
+            <h3 className="font-serif text-2xl leading-tight font-semibold text-balance sm:text-3xl lg:text-5xl">{active.title}</h3>
+            <p className="mt-3 text-base leading-relaxed text-pretty text-white/80 lg:mt-5 lg:text-lg">{active.line}</p>
           </div>
         </div>
       </div>
@@ -449,29 +178,14 @@ function TimelineStage({ compact = false }: { compact?: boolean }) {
 function ReducedMotionStory() {
   return (
     <div className="mx-auto grid max-w-6xl gap-5 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-3 lg:px-8">
-      {scenes.map((scene) => (
-        <article key={scene.id} className="rounded-2xl border border-white/10 bg-white/[0.05] p-5">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2a96f] text-[#111114]">
-              <scene.icon className="h-4 w-4" aria-hidden />
-            </span>
-            <span className="text-xs font-medium uppercase text-[#f2a96f]">{scene.eyebrow}</span>
+      {scenes.map((scene, index) => (
+        <article key={scene.id} className="rounded-2xl border border-white/15 bg-[#202024] p-4">
+          <p className="text-sm font-medium text-[#f2a96f]">0{index + 1} / {scene.view}</p>
+          <h3 className="mt-3 font-serif text-2xl font-semibold text-white">{scene.title}</h3>
+          <p className="mt-3 mb-5 text-base leading-relaxed text-white/80">{scene.line}</p>
+          <div className="mx-auto max-w-sm">
+            <Capture scene={scene} />
           </div>
-          <h3 className="mt-5 font-serif text-2xl font-semibold text-white">{scene.title}</h3>
-          <p className="mt-3 text-sm leading-relaxed text-white/65">{scene.line}</p>
-          {scene.image ? (
-            <img
-              src={scene.image}
-              alt={scene.imageAlt}
-              className="mt-5 aspect-[16/10] rounded-xl object-cover"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <div className="mt-5 overflow-hidden rounded-xl">
-              <ChefCalendarExample />
-            </div>
-          )}
         </article>
       ))}
     </div>
@@ -501,7 +215,7 @@ export function BookingStory() {
           From the first message to dinner service.
         </h2>
         <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-white/62 sm:text-lg">
-          Your guest makes a request. You approve it, collect payment and manage the event.
+          Follow one sample booking through the guest menu, your dashboard and the payment email.
         </p>
       </div>
 

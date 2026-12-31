@@ -10,6 +10,19 @@ const checks = [
   [390, 844, true], [1440, 900, true],
 ];
 
+// A lazy image can be in the viewport one frame before its request starts.
+async function decode(image) {
+  await image.evaluate(async el => {
+    if (!el.complete) {
+      await new Promise((resolve, reject) => {
+        el.addEventListener("load", resolve, { once: true });
+        el.addEventListener("error", () => reject(new Error(el.src)), { once: true });
+      });
+    }
+    await el.decode();
+  }, undefined, { timeout: 6000 });
+}
+
 async function review([width, height, reduced = false]) {
   const page = await browser.newPage({
     viewport: { width, height }, reducedMotion: reduced ? "reduce" : "no-preference",
@@ -55,48 +68,56 @@ async function review([width, height, reduced = false]) {
     assert.equal(await sampleCall.count(), width < 768 ? 1 : 0, "Call button below sample when desktop header is hidden");
     const external = page.locator("main a[href='https://store.chefeventhub.com/']");
     assert.match(await external.innerText(), /custom-quote/);
+    // The hero and walkthrough must use only the local, single-booking captures.
+    const photo = page.locator('main section').first().locator('img');
+    assert.equal(await photo.getAttribute("src"), "/images/dinner-service.jpg");
+    assert.equal(await photo.evaluate(async el => { await el.decode(); return el.naturalWidth; }), 1280);
+    assert.equal(await page.locator("main video").count(), 0);
+    const screens = ["menu", "estimate", "review", "payment", "agenda"];
+    const images = page.locator("#story img");
+    assert.deepEqual(await images.evaluateAll(els => els.map(el => el.getAttribute("src"))),
+      screens.map(screen => "/images/booking/" + screen + ".png"));
     const stage = page.locator("#story .sticky");
     if (reduced || height <= 735) {
       assert.equal(await stage.count(), 0);
       assert.equal(await page.locator("#story article").count(), 5);
-    } else if (width < 1024) {
+      for (const img of await images.all()) {
+        await img.scrollIntoViewIfNeeded();
+        await decode(img);
+        const box = await img.boundingBox();
+        assert.ok(box.width > 200 && box.height > 50 && box.x >= 0 && box.x + box.width <= width);
+      }
+    } else {
       const frames = [0.1, 0.34, 0.58, 0.82, 0.96];
-      await stage.evaluate(el => {
-        const paid = Array.from(el.querySelectorAll("p")).find(p => p.textContent.includes("deposit received"));
-        const panel = paid.closest(".absolute");
-        window.calendarOpacity = [];
-        const observer = new MutationObserver(() => {
-          window.calendarOpacity.push(Number(getComputedStyle(panel).opacity));
-        });
-        observer.observe(panel, { attributes: true, attributeFilter: ["style"] });
-      });
       for (const [index, position] of frames.entries()) {
         await stage.evaluate((el, at) => {
           const r = el.parentElement.getBoundingClientRect();
           scrollTo({top: scrollY + r.top + (r.height - innerHeight) * at, behavior: "instant"});
         }, position);
         await page.waitForFunction(i => document.querySelector("#story h3")?.parentElement.textContent.includes("0" + (i + 1)), index);
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(480);
+        await decode(images.nth(index));
         const shown = await stage.evaluate(el => {
-          const caption = el.querySelector("h3").parentElement.getBoundingClientRect().top;
-          const paid = Array.from(el.querySelectorAll("p")).find(p => p.textContent.includes("deposit received"));
-          const panels = [...Array.from(el.querySelectorAll("img"), img => img.parentElement), paid.closest(".absolute")];
-          return panels.map(p => ({
-            opacity: Number(getComputedStyle(p).opacity),
-            fits: p.getBoundingClientRect().bottom < caption,
-          }));
+          const caption = el.querySelector("h3").parentElement.getBoundingClientRect();
+          const title = el.querySelector("h3").getBoundingClientRect();
+          const text = el.querySelector("h3 + p").getBoundingClientRect();
+          return Array.from(el.querySelectorAll("[data-panel]"), panel => {
+            const rect = panel.getBoundingClientRect();
+            return {
+              opacity: Number(getComputedStyle(panel).opacity),
+              fits: rect.top >= 64 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth &&
+                (rect.bottom < caption.top || rect.left > caption.right) && title.top >= 64 && text.bottom <= innerHeight,
+            };
+          });
         });
         assert.equal(shown.length, 5);
         assert.equal(shown.filter(p => p.opacity > 0).length, 1, "Previous screen still visible");
-        assert.equal(shown[index].opacity, 1, "Show the matching screen");
-        assert.ok(shown[index].fits, "Caption overlaps screen " + (index + 1) + " on " + width);
+        assert.equal(shown[index].opacity, 1, "Show the matching screen at full contrast");
+        assert.ok(shown[index].fits, "Screen or caption clipped: " + screens[index] + " on " + width);
       }
-      const opacity = await page.evaluate(() => window.calendarOpacity);
-      assert.ok(opacity.includes(0) && opacity.includes(1) && opacity.every(o => o === 0 || o === 1), "Calendar must never be translucent");
-      const paid = await stage.getByText("$380 deposit received", { exact: true }).boundingBox();
-      const caption = await stage.locator("h3").evaluate(el => el.parentElement.getBoundingClientRect().top);
-      assert.ok(paid && paid.y + paid.height < caption && paid.x >= 0 && paid.x + paid.width < width, "Caption covers paid example");
     }
+    assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(
+      e => /hero-chef|chefeve(?:nt|t)hub|\/videos\//i.test(e.name))), false, "Old media requested");
     const pricing = page.getByRole("button", { name: "How much does Behind the Sauté cost?" });
     await pricing.click();
     assert.match(await page.locator("#faq").innerText(), /commission on bookings/);
