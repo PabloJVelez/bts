@@ -1,102 +1,69 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { Menu, X } from "lucide-react";
-import { Button } from "~/components/ui/button";
-import { openCalendlyPopup, prepareCalendly } from "~/components/calendly-badge";
-import { DEMO_STOREFRONT_URL } from "~/lib/demo-storefront";
+import { WalkthroughButton } from "~/components/walkthrough-button";
 
 const navLinks = [
-  { href: "#story", label: "How It Works" },
-  // { href: "#pricing", label: "Pricing" }, // Re-enable with <Pricing /> on home
-  { href: DEMO_STOREFRONT_URL, label: "See the demo", external: true as const },
+  { href: "#sample", label: "Sample booking" },
+  { href: "#story", label: "How it works" },
   { href: "#faq", label: "FAQ" },
 ];
 
 export function Header() {
   const [isOpen, setIsOpen] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
+  const home = useLocation().pathname === "/" ? "" : "/";
+  function closeMenu() {
+    setIsOpen(false);
+    menu.current?.focus();
+  }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
+    <header
+      className="sticky top-0 z-[70] w-full border-b border-border bg-background/95 backdrop-blur"
+      onKeyDown={(e) => {
+        if (isOpen && e.key === "Escape") closeMenu();
+      }}
+    >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Logo */}
-        <a href="#" className="flex items-center gap-2">
-          <span className="font-serif text-xl font-semibold tracking-tight text-foreground">
-            Behind the <span className="text-primary">Sauté</span>
-          </span>
+        <a href={home || "#"} onClick={() => setIsOpen(false)} className="font-serif text-xl font-semibold tracking-tight">
+          Behind the <span className="text-[#944d23]">Sauté</span>
         </a>
-
-        {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-8 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-5 md:flex lg:gap-8">
           {navLinks.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              {...("external" in link && link.external
-                ? { target: "_blank", rel: "noopener noreferrer" }
-                : {})}
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
+            <a key={link.href} href={home + link.href} className="py-3 text-sm font-medium text-[#514d47] hover:underline">
               {link.label}
             </a>
           ))}
         </nav>
-
-        {/* Desktop CTA */}
-        <div className="hidden md:block">
-          <Button
-            onPointerEnter={prepareCalendly}
-            onFocus={prepareCalendly}
-            onPointerDown={prepareCalendly}
-            onClick={openCalendlyPopup}
-            className="bg-primary text-primary-foreground hover:bg-accent-hover"
-          >
-            Get My Booking Page Built
-          </Button>
-        </div>
-
-        {/* Mobile Menu Button */}
+        <WalkthroughButton compact className="hidden md:inline-flex" />
         <button
-          className="rounded-md p-2 text-foreground md:hidden"
+          ref={menu}
+          type="button"
+          className="grid size-11 place-items-center rounded-md md:hidden"
           onClick={() => setIsOpen(!isOpen)}
           aria-label="Toggle menu"
+          aria-expanded={isOpen}
+          aria-controls="mobile-navigation"
         >
-          {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          {isOpen ? <X className="size-6" /> : <Menu className="size-6" />}
         </button>
       </div>
-
-      {/* Mobile Navigation */}
-      {isOpen && (
-        <div className="border-t border-border bg-background md:hidden">
-          <nav className="flex flex-col gap-4 px-4 py-6">
-            {navLinks.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                {...("external" in link && link.external
-                  ? { target: "_blank", rel: "noopener noreferrer" }
-                  : {})}
-                className="text-base font-medium text-muted-foreground transition-colors hover:text-foreground"
-                onClick={() => setIsOpen(false)}
-              >
-                {link.label}
-              </a>
-            ))}
-            <Button
-              onPointerEnter={prepareCalendly}
-              onFocus={prepareCalendly}
-              onPointerDown={prepareCalendly}
-              onClick={() => {
-                setIsOpen(false);
-                openCalendlyPopup();
-              }}
-              className="mt-2 w-full bg-primary text-primary-foreground hover:bg-accent-hover"
-            >
-              Get My Booking Page Built
-            </Button>
-          </nav>
-        </div>
-      )}
+      <nav
+        id="mobile-navigation"
+        aria-label="Mobile"
+        hidden={!isOpen}
+        className="absolute inset-x-0 top-full max-h-[calc(100dvh-4.1rem)] overflow-y-auto border-y bg-background px-4 py-4 shadow-md md:hidden"
+      >
+        {navLinks.map((link) => (
+          <a key={link.href} href={home + link.href} onClick={() => setIsOpen(false)} className="block py-3 text-base font-medium">
+            {link.label}
+          </a>
+        ))}
+        <WalkthroughButton onOpen={closeMenu} className="mt-3 w-full" />
+      </nav>
     </header>
   );
 }

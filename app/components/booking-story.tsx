@@ -6,15 +6,16 @@ import {
   motion,
   useAnimationFrame,
   useMotionValueEvent,
-  useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { ArrowRight, CalendarDays, Clock3, FileCheck2, Link2, MessageSquare } from "lucide-react";
+import { CalendarDays, Clock3, FileCheck2, Link2, MessageSquare } from "lucide-react";
 import { Button } from "~/components/ui/button";
-import { openCalendlyPopup, prepareCalendly } from "~/components/calendly-badge";
+import { WalkthroughButton } from "~/components/walkthrough-button";
+import { ChefCalendarExample } from "~/components/booking-example";
+import { useMediaQuery } from "~/components/use-media-query";
 import { DEMO_STOREFRONT_URL } from "~/lib/demo-storefront";
 
 type StoryScene = {
@@ -26,78 +27,72 @@ type StoryScene = {
   video?: string;
   videoRange?: [number, number];
   imageAlt: string;
-  chip: string;
   icon: typeof Clock3;
   range: [number, number, number];
 };
 
-const scenes: StoryScene[] = [
+const scenes = [
   {
     id: "hot-inquiry",
     eyebrow: "01",
-    title: "The lead is hot.",
-    line: "A private-event inquiry starts while intent is highest.",
+    title: "A guest explores your menus.",
+    line: "Share your branded link in a DM, email or bio.",
     image: "/chefevethub-menus.png",
     video: "/videos/menu-browsing.mp4?v=range-2",
     videoRange: [0.11, 0.23],
     imageAlt: "Chef menu storefront preview",
-    chip: "New inquiry",
     icon: Clock3,
     range: [0, 0.1, 0.23],
   },
   {
     id: "request",
     eyebrow: "02",
-    title: "Your page captures the event details.",
-    line: "Menu, date, guests, location, and notes land in one request.",
+    title: "One request holds the details.",
+    line: "See the menu, date, headcount, location and notes together.",
     image: "/chefeventhub-request.png",
     video: "/videos/event-request-scroll.mp4?v=range-2",
     videoRange: [0.35, 0.48],
     imageAlt: "Guided event request flow preview",
-    chip: "Details captured",
     icon: MessageSquare,
     range: [0.22, 0.34, 0.48],
   },
   {
     id: "approval",
     eyebrow: "03",
-    title: "You approve the fit.",
-    line: "Once the event is accepted, the client gets a clear payment link to secure the date.",
+    title: "You decide.",
+    line: "Check the date, menu and headcount. Accept or decline the request.",
     image: "/chefeventhub-admin-request.png",
     video: "/videos/accept-event-scroll.mp4?v=range-2",
     videoRange: [0.54, 0.72],
     imageAlt: "Chef admin request approval preview",
-    chip: "Payment link sent",
     icon: FileCheck2,
     range: [0.46, 0.58, 0.72],
   },
   {
     id: "payment",
     eyebrow: "04",
-    title: "The date is confirmed.",
-    line: "Once confirmed, your client gets an email with a link to pay the deposit or purchase tickets instead of sending another loose DM.",
+    title: "Your guest gets a payment link.",
+    line: "After approval, your guest can pay the deposit or buy tickets from the email.",
     image: "/chefeventhub-request-accepted.png",
     video: "/videos/accepted-email-scroll.mp4?v=range-2",
     videoRange: [0.78, 0.9],
     imageAlt: "Accepted request payment handoff preview",
-    chip: "Deposit paid",
     icon: Link2,
     range: [0.72, 0.82, 0.91],
   },
   {
     id: "admin-calendar",
     eyebrow: "05",
-    title: "Manage your events from one place.",
-    line: "See requests, payments, event details, and prep notes from one clean admin overview.",
+    title: "Plan the dinner.",
+    line: "Check payment status and plan prep and travel in your dashboard.",
     image: "",
     video: "/videos/admin-overview-scroll.mp4?v=range-2",
     videoRange: [0.925, 1],
     imageAlt: "Chef admin overview preview",
-    chip: "Admin overview",
     icon: CalendarDays,
     range: [0.88, 0.92, 1],
   },
-];
+] as const satisfies readonly StoryScene[];
 
 function useSpaceLikeScroll(enabled: boolean) {
   useEffect(() => {
@@ -125,22 +120,6 @@ function useSpaceLikeScroll(enabled: boolean) {
   }, [enabled]);
 }
 
-function useDesktopStoryLayout() {
-  const [isDesktop, setIsDesktop] = useState(false);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(min-width: 768px)");
-    const updateLayout = () => setIsDesktop(mediaQuery.matches);
-
-    updateLayout();
-    mediaQuery.addEventListener("change", updateLayout);
-
-    return () => mediaQuery.removeEventListener("change", updateLayout);
-  }, []);
-
-  return isDesktop;
-}
-
 function useSceneOpacity(progress: MotionValue<number>, range: StoryScene["range"]) {
   return useTransform(progress, range, [0, 1, 0]);
 }
@@ -149,8 +128,8 @@ function ActiveSceneCaption({ scene, compact = false }: { scene: StoryScene; com
   return (
     <motion.div
       key={scene.id}
-      initial={{ opacity: 0, y: 18, scale: 0.985 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      initial={{ y: 18, scale: 0.985 }}
+      animate={{ y: 0, scale: 1 }}
       transition={{ duration: 0.35, ease: [0.22, 0.68, 0.35, 1] }}
       className={`absolute left-0 right-0 z-30 ${compact ? "bottom-8 px-4" : "-bottom-4 px-8 md:px-10"}`}
     >
@@ -163,7 +142,7 @@ function ActiveSceneCaption({ scene, compact = false }: { scene: StoryScene; com
             {scene.eyebrow}
           </span>
         </div>
-        <h3 className={`${compact ? "mt-4 text-2xl" : "mt-4 text-2xl"} font-serif font-semibold leading-tight text-white`}>
+        <h3 className="mt-4 text-2xl font-serif font-semibold leading-tight text-white">
           {scene.title}
         </h3>
         <p className="mt-3 text-sm leading-relaxed text-white/68">
@@ -180,49 +159,6 @@ function getActiveSceneIndex(value: number) {
   if (value < 0.7) return 2;
   if (value < 0.88) return 3;
   return 4;
-}
-
-function AdminCalendarPanel() {
-  return (
-    <div className="aspect-[16/10] w-full bg-[#f7f2ed] p-4 text-[#111114]">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase text-[#c97c45]">Admin calendar</p>
-          <p className="mt-1 font-serif text-2xl font-semibold">October events</p>
-        </div>
-        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-          Deposit paid
-        </span>
-      </div>
-      <div className="mt-4 grid grid-cols-7 gap-2 text-center text-xs font-medium text-black/45">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-          <span key={day}>{day}</span>
-        ))}
-      </div>
-      <div className="mt-2 grid grid-cols-7 gap-2">
-        {Array.from({ length: 21 }, (_, index) => {
-          const day = index + 7;
-          const isEvent = day === 18;
-          return (
-            <div
-              key={day}
-              className={`min-h-14 rounded-xl border p-2 text-sm ${
-                isEvent ? "border-[#c97c45]/40 bg-white shadow-sm" : "border-black/5 bg-white/55 text-black/45"
-              }`}
-            >
-              <span className="font-semibold">{day}</span>
-              {isEvent ? (
-                <div className="mt-2 rounded-lg bg-[#111114] px-2 py-1 text-left text-[11px] leading-tight text-white">
-                  Sushi dinner
-                  <span className="mt-1 block text-[#f2a96f]">14 guests · Austin</span>
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
 }
 
 function ScrollScrubVideoPanel({
@@ -344,7 +280,7 @@ function StoryPanelMedia({
       );
     }
 
-    return <AdminCalendarPanel />;
+    return <ChefCalendarExample />;
   }
 
   if (scene.video) {
@@ -389,11 +325,16 @@ function ProductPanels({ progress, compact = false }: { progress: MotionValue<nu
   const calendarX = useTransform(progress, [0.86, 0.92, 1], compact ? [118, 0, 0] : [438, 0, 0]);
   const calendarY = useTransform(progress, [0.86, 0.92, 1], compact ? [24, 0, 0] : [10, 0, 0]);
   const calendarScale = useTransform(progress, [0.86, 0.92, 1], [0.98, 1, 1]);
-  const inquiryOpacity = useTransform(progress, [0, 0.04, 0.23, 0.38, 1], [0, 1, 1, 0.24, 0.12]);
-  const requestOpacity = useTransform(progress, [0.2, 0.28, 0.48, 0.62, 1], [0, 1, 1, 0.24, 0.12]);
-  const adminOpacity = useTransform(progress, [0.44, 0.52, 0.72, 0.84, 1], [0, 1, 1, 0.24, 0.14]);
-  const paymentOpacity = useTransform(progress, [0.7, 0.76, 0.9, 0.96, 1], [0, 1, 1, 0.28, 0.16]);
-  const calendarOpacity = useTransform(progress, [0.86, 0.92, 1], [0, 1, 1]);
+  // Fade out the previous screen completely so it cannot show through on a phone.
+  const inquiryOpacity = useTransform(progress, [0.20, 0.24], [1, 0]);
+  const requestOpacity = useTransform(progress, [0.20, 0.24, 0.44, 0.48], [0, 1, 1, 0]);
+  const adminOpacity = useTransform(progress, [0.44, 0.48, 0.68, 0.72], [0, 1, 1, 0]);
+  const paymentOpacity = useTransform(progress, [0.68, 0.72, 0.86, 0.88], [0, 1, 1, 0]);
+  // Keep the calendar text at full contrast even if scrolling stops mid-transition.
+  const calendarOpacity = useTransform(progress, value => getActiveSceneIndex(value) === 4 ? 1 : 0);
+  const screenPosition = compact
+    ? "inset-x-0 mx-auto top-[14%] w-[min(92%,50svh)]"
+    : "left-[19%] top-[12%] w-[62%]";
   const connectorScale = useTransform(progress, [0.12, 0.92], [0, 1]);
 
   return (
@@ -407,7 +348,7 @@ function ProductPanels({ progress, compact = false }: { progress: MotionValue<nu
           <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
           <span className="h-3 w-3 rounded-full bg-[#28c840]" />
         </div>
-        <span className="text-xs font-medium text-white/45">BTS booking system</span>
+        <span className="text-xs font-medium text-white/75">BTS booking system</span>
       </div>
 
       <div className="absolute inset-x-8 top-1/2 hidden h-px origin-left bg-[#f2a96f]/45 lg:block">
@@ -419,35 +360,35 @@ function ProductPanels({ progress, compact = false }: { progress: MotionValue<nu
 
       <motion.div
         style={{ opacity: inquiryOpacity, x: inquiryX, y: inquiryY, scale: inquiryScale }}
-        className={`${compact ? "left-[4%] top-[17%] w-[92%]" : "left-[19%] top-[12%] w-[62%]"} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
+        className={`${screenPosition} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
       >
         <StoryPanelMedia scene={scenes[0]} progress={progress} staticOnly={compact} />
       </motion.div>
 
       <motion.div
         style={{ opacity: requestOpacity, x: requestX, y: requestY, scale: requestScale }}
-        className={`${compact ? "left-[4%] top-[17%] w-[92%]" : "left-[19%] top-[12%] w-[62%]"} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
+        className={`${screenPosition} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
       >
         <StoryPanelMedia scene={scenes[1]} progress={progress} staticOnly={compact} />
       </motion.div>
 
       <motion.div
         style={{ opacity: adminOpacity, x: adminX, y: adminY, scale: adminScale }}
-        className={`${compact ? "left-[4%] top-[17%] w-[92%]" : "left-[19%] top-[12%] w-[62%]"} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
+        className={`${screenPosition} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
       >
         <StoryPanelMedia scene={scenes[2]} progress={progress} staticOnly={compact} />
       </motion.div>
 
       <motion.div
         style={{ opacity: paymentOpacity, x: paymentX, y: paymentY, scale: paymentScale }}
-        className={`${compact ? "left-[4%] top-[17%] w-[92%]" : "left-[19%] top-[12%] w-[62%]"} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
+        className={`${screenPosition} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
       >
         <StoryPanelMedia scene={scenes[3]} progress={progress} staticOnly={compact} />
       </motion.div>
 
       <motion.div
         style={{ opacity: calendarOpacity, x: calendarX, y: calendarY, scale: calendarScale }}
-        className={`${compact ? "left-[4%] top-[17%] w-[92%]" : "left-[19%] top-[12%] w-[62%]"} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
+        className={`${compact ? "left-[4%] top-14 w-[92%]" : "left-[19%] top-[12%] w-[62%]"} absolute overflow-hidden rounded-2xl border border-white/12 bg-white shadow-2xl shadow-black/25`}
       >
         <StoryPanelMedia scene={scenes[4]} progress={progress} staticOnly={compact} />
       </motion.div>
@@ -468,8 +409,7 @@ function ProgressPill({ progress, range }: { progress: MotionValue<number>; rang
 
 function TimelineStage({ compact = false }: { compact?: boolean }) {
   const target = useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
-  const [activeSceneIndex, setActiveSceneIndex] = useState(0);
+  const [activeSceneIndex, setActiveSceneIndex] = useState<ReturnType<typeof getActiveSceneIndex>>(0);
   const { scrollYProgress } = useScroll({
     target,
     offset: ["start start", "end end"],
@@ -487,10 +427,6 @@ function TimelineStage({ compact = false }: { compact?: boolean }) {
     });
   });
 
-  if (reduceMotion) {
-    return <ReducedMotionStory />;
-  }
-
   return (
     <div ref={target} className={`relative ${compact ? "h-[720svh]" : "h-[700svh]"}`}>
       <div className="sticky top-0 flex h-svh items-center overflow-hidden px-4 py-6 sm:px-6 lg:px-8">
@@ -499,7 +435,7 @@ function TimelineStage({ compact = false }: { compact?: boolean }) {
 
           <ActiveSceneCaption scene={scenes[activeSceneIndex]} compact={compact} />
 
-          <div className={`${compact ? "bottom-5" : "bottom-5"} pointer-events-none absolute left-1/2 z-40 flex -translate-x-1/2 gap-2`}>
+          <div className="pointer-events-none absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 gap-2">
             {scenes.map((scene) => (
               <ProgressPill key={scene.id} progress={progress} range={scene.range} />
             ))}
@@ -512,7 +448,7 @@ function TimelineStage({ compact = false }: { compact?: boolean }) {
 
 function ReducedMotionStory() {
   return (
-    <div className="mx-auto grid max-w-6xl gap-5 px-4 py-12 sm:px-6 lg:grid-cols-4 lg:px-8">
+    <div className="mx-auto grid max-w-6xl gap-5 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-3 lg:px-8">
       {scenes.map((scene) => (
         <article key={scene.id} className="rounded-2xl border border-white/10 bg-white/[0.05] p-5">
           <div className="flex items-center gap-3">
@@ -533,7 +469,7 @@ function ReducedMotionStory() {
             />
           ) : (
             <div className="mt-5 overflow-hidden rounded-xl">
-              <AdminCalendarPanel />
+              <ChefCalendarExample />
             </div>
           )}
         </article>
@@ -543,12 +479,12 @@ function ReducedMotionStory() {
 }
 
 export function BookingStory() {
-  const reduceMotion = useReducedMotion();
-  const isDesktop = useDesktopStoryLayout();
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce), (max-height: 735px)");
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
   useSpaceLikeScroll(!reduceMotion);
 
   return (
-    <section id="story" className="relative bg-[#111114] text-white">
+    <section id="story" className="scroll-mt-16 relative bg-[#111114] text-white">
       <div className="sr-only">
         {scenes.map((scene) => (
           <p key={scene.id}>
@@ -559,36 +495,29 @@ export function BookingStory() {
 
       <div className="px-4 pt-20 text-center sm:px-6 lg:px-8 lg:pt-28">
         <p className="text-xs font-medium uppercase text-[#f2a96f]">
-          So how does BTS solve this?
+          How it works
         </p>
         <h2 className="mx-auto mt-3 max-w-3xl font-serif text-4xl font-semibold leading-tight text-white sm:text-5xl">
-          From warm inquiry to paid event.
+          From the first message to dinner service.
         </h2>
         <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-white/62 sm:text-lg">
-          BTS turns urgency into a clear path from request, to approval, to payment.
+          Your guest makes a request. You approve it, collect payment and manage the event.
         </p>
       </div>
 
-      {isDesktop ? <TimelineStage /> : <TimelineStage compact />}
+      <div aria-hidden="true">
+        {reduceMotion ? <ReducedMotionStory /> : <TimelineStage compact={!isDesktop} />}
+      </div>
 
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 pb-20 sm:flex-row sm:justify-center sm:px-6 lg:px-8 lg:pb-28">
-        <Button
-          onPointerEnter={prepareCalendly}
-          onFocus={prepareCalendly}
-          onPointerDown={prepareCalendly}
-          onClick={openCalendlyPopup}
-          className="bg-[#f2a96f] text-[#111114] hover:bg-[#e39455]"
-        >
-          Build this for my chef business
-          <ArrowRight className="h-4 w-4" aria-hidden />
-        </Button>
+      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 pb-20 sm:flex-row sm:flex-wrap sm:justify-center sm:px-6 lg:px-8 lg:pb-28">
+        <WalkthroughButton className="bg-[#f2a96f] text-[#111114] hover:bg-[#f8c497]" />
         <Button
           variant="outline"
           asChild
-          className="border-white/15 bg-transparent text-white hover:bg-white/10 hover:text-white"
+          className="h-auto min-h-12 whitespace-normal border-white/40 bg-transparent py-3 text-white hover:bg-white/10 hover:text-white"
         >
           <a href={DEMO_STOREFRONT_URL} target="_blank" rel="noopener noreferrer">
-            Open live demo
+            Explore a custom-quote guest site
           </a>
         </Button>
       </div>

@@ -12,11 +12,11 @@ import { FadeInUp } from "~/components/motion-wrapper";
 
 const items = [
   { icon: ChefHat, label: "Built for private chefs" },
-  { icon: Clock3, label: "Designed for fast lead response" },
+  { icon: Clock3, label: "One link for inquiries" },
   { icon: Sparkles, label: "Done-for-you setup" },
   { icon: BadgeCheck, label: "You approve every booking" },
   { icon: CreditCard, label: "Collect deposits or full payment" },
-  { icon: MousePointerClick, label: "Live booking demo" },
+  { icon: MousePointerClick, label: "Event dashboard" },
 ];
 
 export function TrustRail() {

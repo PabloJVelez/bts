@@ -12,6 +12,7 @@ interface FadeInUpProps {
 export function FadeInUp({ children, className, delay = 0 }: FadeInUpProps) {
   return (
     <motion.div
+      data-fade-in=""
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-100px" }}

@@ -39,7 +39,7 @@ try {
   assert.equal(await page.locator('dialog[open]').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.closest('dialog') !== null), false);
   if (mobile) await page.getByRole('button', { name: 'Toggle menu' }).tap();
-  const cta = page.getByRole('button', { name: 'Get My Booking Page Built', exact: true }).filter({ visible: true }).first();
+  const cta = page.getByRole('button', { name: 'Book a 30-minute walkthrough', exact: true }).filter({ visible: true }).first();
   const click = Date.now();
   if (mobile) await cta.tap(); else await cta.click();
   await page.locator('dialog[open]').waitFor();

@@ -6,13 +6,17 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "~/components/ui/accordion";
-import { FadeInUp } from "~/components/motion-wrapper";
 
 const faqs = [
   {
-    question: "Why does response speed matter for private chef bookings?",
+    question: "What do I need to provide?",
     answer:
-      "People ask about private events while the need is active. If the next step is slow or unclear, that urgency fades. BTS gives them a booking path they can use right away, while you still keep approval control.",
+      "You provide your menus, photos, pricing, availability and booking rules. We set up the booking experience around your business. You review it before launch.",
+  },
+  {
+    question: "How much does Behind the Sauté cost?",
+    answer:
+      "Pricing depends on setup and support. Typically there’s a monthly or yearly maintenance subscription plus a commission on bookings processed through your site. We confirm your setup costs, commission and other fees in writing before paid work starts. Payment processing fees may also apply.",
   },
   {
     question: "Do I still control which events I accept?",
@@ -53,36 +57,32 @@ const faqs = [
 
 export function FAQ() {
   return (
-    <section id="faq" className="bg-secondary/30 py-16 md:py-24">
+    <section id="faq" className="scroll-mt-16 bg-secondary/30 py-16 md:py-24">
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <FadeInUp>
-          <div className="text-center">
-            <h2 className="font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              Questions chefs ask
-            </h2>
-          </div>
-        </FadeInUp>
+        <div className="text-center">
+          <h2 className="font-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            Questions chefs ask
+          </h2>
+        </div>
 
-        {/* Accordion */}
-        <FadeInUp delay={0.2}>
-          <Accordion type="single" collapsible className="mt-12">
-            {faqs.map((faq, index) => (
-              <AccordionItem
-                key={index}
-                value={`item-${index}`}
-                className="border-border"
-              >
-                <AccordionTrigger className="text-left font-serif text-base font-semibold text-foreground hover:text-primary hover:no-underline">
-                  {faq.question}
-                </AccordionTrigger>
-                <AccordionContent className="text-muted-foreground leading-relaxed">
-                  {faq.answer}
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </FadeInUp>
+      {/* Accordion */}
+        <Accordion type="single" collapsible className="mt-12">
+          {faqs.map((faq, index) => (
+            <AccordionItem
+              key={index}
+              value={`item-${index}`}
+              className="border-border"
+            >
+              <AccordionTrigger className="text-left font-serif text-base font-semibold text-foreground hover:text-[#87491f] hover:no-underline">
+                {faq.question}
+              </AccordionTrigger>
+              <AccordionContent className="text-[#514d47] leading-relaxed">
+                {faq.answer}
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       </div>
     </section>
   );

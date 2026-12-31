@@ -103,16 +103,17 @@ export function CalendlyBookingDialog() {
       <div className="booking-panel">
         <div className="booking-header">
           <div>
-            <h2 id="booking-title">Let’s talk about your booking page</h2>
+            <h2 id="booking-title">Your 30-minute BTS walkthrough</h2>
             {src && !ready && <a href={CALENDLY_URL} target="_blank" rel="noopener noreferrer">Open directly in Calendly ↗</a>}
           </div>
           <button type="button" autoFocus onClick={() => dialog.current?.close()} aria-label="Close booking">✕</button>
         </div>
         {!src && (
           <div className="space-y-4 p-5">
-            <p>Choose a 30-minute call time with Calendly. Calendly may use cookies and load Meta and Google scripts. Your BTS ad choice won’t change.</p>
+            <p>See how a guest request reaches your dashboard, then talk through setup and pricing.</p>
+            <p className="text-sm text-[#514d47]">Choose a time with Calendly. Calendly may use cookies and load Meta and Google scripts. Your BTS ad choice won’t change.</p>
             <div className="flex flex-wrap items-center gap-4">
-              {!externalOnly && <button type="button" className="rounded-lg bg-primary px-4 py-3 text-primary-foreground" onClick={loadCalendar}>Load Calendly here</button>}
+              {!externalOnly && <button type="button" className="min-h-11 rounded-lg bg-[#944d23] px-4 py-3 text-primary-foreground" onClick={loadCalendar}>Load Calendly here</button>}
               <a className="underline" href={CALENDLY_URL} target="_blank" rel="noopener noreferrer">Open directly in Calendly ↗</a>
             </div>
             <p className="text-sm">Prefer not to use Calendly? <a className="underline" href="mailto:pmltechpile@gmail.com?subject=BTS%20call">Schedule by email</a>.</p>

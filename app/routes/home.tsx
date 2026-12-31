@@ -1,5 +1,6 @@
 import { Header } from "~/components/header";
 import { Hero } from "~/components/hero";
+import { BookingExample } from "~/components/booking-example";
 import { TrustRail } from "~/components/trust-rail";
 import { SpeedToLead } from "~/components/speed-to-lead";
 import { BookingStory } from "~/components/booking-story";
@@ -14,6 +15,7 @@ export default function Home() {
       <Header />
       <main>
         <Hero />
+        <BookingExample />
         <TrustRail />
         <SpeedToLead />
         <BookingStory />

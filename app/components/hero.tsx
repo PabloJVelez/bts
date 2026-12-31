@@ -1,92 +1,39 @@
-"use client";
-
 import { Button } from "~/components/ui/button";
-import { openCalendlyPopup, prepareCalendly } from "~/components/calendly-badge";
-import { DEMO_STOREFRONT_URL } from "~/lib/demo-storefront";
-import { FadeInUp } from "~/components/motion-wrapper";
+import { WalkthroughButton } from "~/components/walkthrough-button";
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden bg-background pb-16 pt-28 sm:pt-24 md:pb-24 md:pt-28">
-      {/* Background gradient */}
-      <div className="absolute inset-0 bg-linear-to-b from-secondary/35 via-background to-background" />
-
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-18">
-          {/* Left Content */}
-          <div className="text-center lg:text-left">
-            <FadeInUp>
-              <p className="mb-4 text-xs font-medium uppercase tracking-[0.14em] text-primary/90">
-                Built for private chefs who cannot afford slow follow-up.
-              </p>
-              <h1 className="mx-auto max-w-xl font-serif text-4xl font-semibold leading-[1.06] tracking-[-0.02em] text-foreground sm:text-5xl lg:mx-0 lg:max-w-none lg:text-6xl text-balance">
-                Turn hot private-event inquiries into paid deposits.
-              </h1>
-            </FadeInUp>
-
-            <FadeInUp delay={0.1}>
-              <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground sm:text-xl text-pretty lg:mx-0">
-                BTS builds you a branded booking path where clients can choose a
-                menu, answer the important questions, and move toward payment
-                while they are still ready to book.
-              </p>
-            </FadeInUp>
-
-            <FadeInUp delay={0.2}>
-              <div className="mt-9 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-center lg:justify-start">
-                <Button
-                  onPointerEnter={prepareCalendly}
-                  onFocus={prepareCalendly}
-                  onPointerDown={prepareCalendly}
-                  onClick={openCalendlyPopup}
-                  size="lg"
-                  className="bg-primary px-8 text-base text-primary-foreground shadow-sm shadow-black/5 hover:bg-accent-hover hover:shadow-md focus-visible:ring-offset-2 sm:text-lg"
-                >
-                  Get My Booking Page Built
-                </Button>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  asChild
-                  className="border-border/90 bg-transparent px-8 text-base sm:text-lg"
-                >
-                  <a
-                    href={DEMO_STOREFRONT_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    View the demo booking page
-                  </a>
-                </Button>
-              </div>
-              <p className="mt-4 text-center text-sm text-muted-foreground sm:text-base lg:text-left">
-                <a
-                  href={DEMO_STOREFRONT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-primary underline-offset-4 transition-colors hover:text-primary/85 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  View the demo
-                </a>
-                . It shows the exact menu, request, approval, and payment path.
-              </p>
-              <div id="regional-ad-notice" />
-            </FadeInUp>
+    <section className="bg-linear-to-b from-secondary/35 to-background pt-10 pb-10 sm:py-14 lg:py-20">
+      <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:px-8">
+        <div className="text-center lg:text-left">
+          <p className="mb-4 text-xs font-semibold tracking-[0.14em] text-balance text-[#87491f] uppercase">
+            Booking &amp; event management for private chefs
+          </p>
+          <h1 className="mx-auto max-w-xl font-serif text-[clamp(2rem,9.6vw,3rem)] leading-[1.06] font-semibold tracking-tight text-balance lg:mx-0 lg:text-5xl xl:text-6xl">
+            Turn dinner inquiries into paid bookings.
+          </h1>
+          <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-pretty text-[#514d47] sm:text-lg lg:mx-0 xl:text-xl">
+            We build your booking system around your menus. Share one link, approve the
+            events you want and track deposits, guest details and prep time in one dashboard.
+          </p>
+          <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap lg:justify-start">
+            <WalkthroughButton />
+            <Button asChild variant="outline" className="h-auto min-h-12 whitespace-normal border-foreground/30 px-5 py-3 text-base">
+              <a href="#sample">See a sample booking</a>
+            </Button>
           </div>
-
-          {/* Right Content - Hero Image */}
-          <FadeInUp delay={0.3}>
-            <div className="relative mx-auto aspect-4/3 w-full max-w-xl overflow-hidden rounded-2xl border border-border/80 bg-card shadow-lg shadow-black/5 ring-1 ring-black/5 lg:mx-0">
-              <img
-                src="/images/hero-chef.jpg"
-                alt="Professional private chef plating an elegant dish"
-                className="h-full w-full object-cover contrast-[1.03] saturate-[1.02]"
-                loading="eager"
-                decoding="async"
-              />
-            </div>
-          </FadeInUp>
+          <p className="mt-4 text-sm text-balance text-[#514d47] sm:text-base">
+            Follow a request from the guest’s menu choice to your dashboard.
+          </p>
+          <div id="regional-ad-notice" />
         </div>
+
+        <img
+          src="/images/hero-chef.jpg"
+          alt="Private chef plating an entrée"
+          className="mx-auto aspect-[2/1] w-full max-w-xl rounded-2xl object-cover shadow-lg shadow-black/5 lg:aspect-[4/3]"
+          fetchPriority="high"
+        />
       </div>
     </section>
   );

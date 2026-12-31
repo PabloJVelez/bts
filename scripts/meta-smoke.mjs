@@ -162,7 +162,7 @@ try {
   let page = await open();
   assert.equal(await page.getByText("Privacy Choices").count(), 0);
   assert.equal((await post({})).status, 404);
-  await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
+  await page.getByRole("button", { name: "Book a 30-minute walkthrough", exact: true }).first().click();
   await page.getByRole("button", { name: "Load Calendly here" }).waitFor();
   assert.equal(schedulerRequests.length, 0);
   await page.getByRole("button", { name: "Load Calendly here" }).click();
@@ -191,7 +191,7 @@ try {
   await privacyDialog(page).waitFor({ state: "hidden" });
   assert.equal(await choices(page).evaluate(e => e === document.activeElement), true);
   assert.equal((await page.context().cookies()).some(isChoice), false);
-  const undecided = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
+  const undecided = page.getByRole("button", { name: "Book a 30-minute walkthrough", exact: true }).first();
   await undecided.hover();
   await undecided.focus();
   await undecided.click();
@@ -237,7 +237,7 @@ try {
   await choices(page).waitFor();
   assert.equal(await privacyDialog(page).count(), 0);
   await page.getByRole("button", { name: "Toggle menu" }).click();
-  await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
+  await page.getByRole("button", { name: "Book a 30-minute walkthrough", exact: true }).first().click();
   await checkExternalOnly(page);
   await page.close();
   for (const signal of [{ gpc: true }, { gpcHeader: true }, { gpc: true, saved: true }, { gpcHeader: true, saved: true }]) {
@@ -246,7 +246,7 @@ try {
     await privacyDialog(page).getByText(/Global Privacy Control/).waitFor();
     assert.equal(await privacyDialog(page).getByRole("button", { name: "Allow" }).count(), 0);
     await page.getByRole("button", { name: "Close", exact: true }).click();
-    await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
+    await page.getByRole("button", { name: "Book a 30-minute walkthrough", exact: true }).first().click();
     await checkExternalOnly(page);
     assert.equal(schedulerRequests.length, 1, "Only the explicit booking-only load may reach Calendly");
     assert.equal(pixelRequests.length, 0);
@@ -273,7 +273,7 @@ try {
     demo.addEventListener("click", e => e.preventDefault());
     demo.click();
   });
-  const cta = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
+  const cta = page.getByRole("button", { name: "Book a 30-minute walkthrough", exact: true }).first();
   await cta.hover();
   await page.waitForSelector(".booking-frame", { state: "attached" });
   await cta.click();
@@ -357,7 +357,7 @@ try {
   await openChoices(page);
   await Promise.all([page.waitForNavigation(), page.getByRole("button", { name: "Decline" }).click()]);
   assert.equal((await page.context().cookies()).some(c => ["_fbp", "_fbc", "bts_mid"].includes(c.name)), false);
-  await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
+  await page.getByRole("button", { name: "Book a 30-minute walkthrough", exact: true }).first().click();
   await checkExternalOnly(page);
   assert.equal((await queue(page)).length, 0);
   await page.close();
@@ -372,12 +372,12 @@ try {
   page = await open({ broken: true, query: "utm_source=organic" });
   await allowAds(page);
   await page.waitForFunction(() => !!window.fbq?.callMethod);
-  await page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first().click();
+  await page.getByRole("button", { name: "Book a 30-minute walkthrough", exact: true }).first().click();
   await until(() => deliveries.length === 8);
   assert.equal(deliveries[7].user_data.fbc, undefined);
   assert.deepEqual(errors, []);
   await page.close();
-  for (const query of ["email=test%40example.com", "utm_source=organic#access_token=private"]) {
+  for (const query of ["email=test%40example.com", "utm_source=organic#access_token=private", "utm_source=instagram#sample?untrusted"]) {
     page = await open({ query });
     await allowAds(page);
     await page.getByRole("button", { name: "Allow", exact: true }).waitFor({ state: "hidden" });
@@ -386,7 +386,7 @@ try {
     assert.equal(deliveries.length, 8);
     await page.close();
   }
-  page = await open({ saved: true, mobile: true });
+  page = await open({ saved: true, mobile: true, query: "utm_source=instagram&utm_content=reply#sample" });
   await until(() => deliveries.length === 9);
   assert.equal(deliveries[8].event_name, "PageView");
   assert.equal(await privacyDialog(page).count(), 0);
@@ -431,7 +431,7 @@ try {
     const dialog = await openChoices(p);
     await dialog.getByText(message).waitFor();
     await p.keyboard.press("Escape");
-    const button = p.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
+    const button = p.getByRole("button", { name: "Book a 30-minute walkthrough", exact: true }).first();
     await button.hover();
     await button.focus();
     await button.click();
@@ -462,7 +462,7 @@ try {
   await dialog.getByText(/On by default in your region/).waitFor();
   await dialog.getByText(/measure and target ads/).waitFor();
   await page.keyboard.press("Escape");
-  const regionCTA = page.getByRole("button", { name: "Get My Booking Page Built", exact: true }).first();
+  const regionCTA = page.getByRole("button", { name: "Book a 30-minute walkthrough", exact: true }).first();
   const calendarCount = schedulerRequests.length;
   await regionCTA.hover();
   await regionCTA.focus();

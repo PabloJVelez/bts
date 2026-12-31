@@ -77,7 +77,7 @@ export function startMeasurement(pixel: string, policy: PrivacyPolicy) {
   if (location.pathname !== "/" || !permitsMeasurement(preference(policy)) || !crypto.subtle) return;
   // The Pixel automatically reads the full URL. Never load it for unexpected
   // query parameters (such as an email, provider callback or reset token).
-  if (!["", "#story", "#faq"].includes(location.hash)) return;
+  if (!["", "#sample", "#story", "#faq"].includes(location.hash)) return;
   const query = new URLSearchParams(location.search);
   for (const [key, value] of query) {
     if (!/^(fbclid|utm_(source|medium|campaign|id|term|content)|campaign_id|adset_id|ad_id)$/.test(key) ||

@@ -32,14 +32,14 @@ export function Footer() {
               rel="noopener noreferrer"
               className="mt-2 block text-sm text-footer-foreground/70 transition-colors hover:text-primary"
             >
-              Demo chef storefront
+              Explore a custom-quote guest site
             </a>
           </div>
         </div>
 
         {/* Tagline */}
         <p className="mt-8 text-center text-xs text-footer-foreground/50">
-          Booking details and payments in one place for private chefs.
+          Booking and event management for private chefs.
         </p>
         <nav
           aria-label="Legal"

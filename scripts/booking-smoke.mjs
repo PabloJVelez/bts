@@ -29,9 +29,9 @@ try {
     });
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(base);
-    await page.waitForFunction(() => document.querySelector('body')?.innerText.includes('Get My Booking Page Built'));
+    await page.waitForFunction(() => document.querySelector('body')?.innerText.includes('Book a 30-minute walkthrough'));
     if (mobile) await page.getByRole('button', { name: 'Toggle menu' }).click();
-    const cta = page.getByRole('button', { name: 'Get My Booking Page Built', exact: true }).filter({ visible: true }).first();
+    const cta = page.getByRole('button', { name: 'Book a 30-minute walkthrough', exact: true }).filter({ visible: true }).first();
     await cta.hover();
     await page.waitForTimeout(1200);
     assert.deepEqual(contacts, [], 'No external calendar or ad request on idle or hover');
@@ -72,7 +72,7 @@ try {
       ? route.continue() : route.abort();
   });
   await page.goto(base);
-  await page.getByRole('button', { name: 'Get My Booking Page Built', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Book a 30-minute walkthrough', exact: true }).first().click();
   await page.locator('dialog[open]').waitFor();
   await page.getByRole('button', { name: 'Load Calendly here' }).click();
   assert.equal(await page.getByRole('link', { name: 'Open directly in Calendly' }).getAttribute('href'), 'https://calendly.com/pmltechpile/30min');
