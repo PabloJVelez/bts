@@ -24,7 +24,7 @@ try {
   const start = Date.now();
   let providerStart, availabilityAt;
   page.on('request', request => {
-    if (request.isNavigationRequest() && request.url().startsWith('https://calendly.com/pmltechpile/30min')) providerStart ??= Date.now() - start;
+    if (request.isNavigationRequest() && request.url().startsWith('https://calendly.com/pmltechpile/behind-the-saute-30-minute-chef-walkthrough')) providerStart ??= Date.now() - start;
   });
   page.on('response', async response => {
     if (response.url().includes('/calendar/range') && response.ok()) {

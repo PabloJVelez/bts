@@ -149,7 +149,7 @@ async function checkExternalOnly(page) {
   await page.locator("dialog[open]").waitFor();
   assert.equal(await page.locator(".booking-frame").count(), 0);
   assert.equal(await page.getByText("Load Calendly here").count(), 0);
-  assert.equal(await page.getByRole("link", { name: /Open directly in Calendly/ }).getAttribute("href"), "https://calendly.com/pmltechpile/30min");
+  assert.equal(await page.getByRole("link", { name: /Open directly in Calendly/ }).getAttribute("href"), "https://calendly.com/pmltechpile/behind-the-saute-30-minute-chef-walkthrough");
   assert.match(await page.getByRole("link", { name: "Schedule by email" }).getAttribute("href"), /^mailto:/);
 }
 const queue = p => p.evaluate(() => window.fbq?.queue || []);

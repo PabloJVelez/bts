@@ -49,7 +49,7 @@ try {
     assert.equal(await page.getByRole('link', { name: 'Open directly in Calendly' }).count(), 0, 'Ready scheduler should hide the direct fallback');
     const bounds = await page.locator('.booking-dialog').boundingBox();
     assert(bounds.x >= 0 && bounds.width <= page.viewportSize().width);
-    const originalFrame = page.frames().find(f => f.url().startsWith('https://calendly.com/pmltechpile/30min'));
+    const originalFrame = page.frames().find(f => f.url().startsWith('https://calendly.com/pmltechpile/behind-the-saute-30-minute-chef-walkthrough'));
     await page.getByRole('button', { name: 'Close booking', exact: true }).click();
     await page.locator('dialog[open]').waitFor({ state: 'hidden' });
     await page.waitForFunction(() => document.body.style.overflow === '', null, { timeout: 3000 });
@@ -75,7 +75,7 @@ try {
   await page.getByRole('button', { name: 'Book a 30-minute walkthrough', exact: true }).first().click();
   await page.locator('dialog[open]').waitFor();
   await page.getByRole('button', { name: 'Load Calendly here' }).click();
-  assert.equal(await page.getByRole('link', { name: 'Open directly in Calendly' }).getAttribute('href'), 'https://calendly.com/pmltechpile/30min');
+  assert.equal(await page.getByRole('link', { name: 'Open directly in Calendly' }).getAttribute('href'), 'https://calendly.com/pmltechpile/behind-the-saute-30-minute-chef-walkthrough');
   await page.getByRole('status').filter({ hasText: 'taking longer' }).waitFor({ timeout: 12000 });
   await page.getByRole('button', { name: 'Close booking' }).click();
   await page.locator('dialog[open]').waitFor({ state: 'hidden' });

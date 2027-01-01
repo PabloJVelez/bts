@@ -5,7 +5,7 @@ import { useLocation, useRouteLoaderData } from "react-router";
 import type { loader } from "~/root";
 import { bookingSignal, preference } from "~/lib/meta.client";
 
-const CALENDLY_URL = "https://calendly.com/pmltechpile/30min";
+const CALENDLY_URL = "https://calendly.com/pmltechpile/behind-the-saute-30-minute-chef-walkthrough";
 const PREPARE_EVENT = "bts:prepare-booking";
 const OPEN_EVENT = "bts:open-booking";
 

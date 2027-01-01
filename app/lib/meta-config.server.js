@@ -7,7 +7,7 @@ const website = "https://behindthesaute.com";
 // Pin the approved destinations without publishing raw account or booking IDs.
 const fingerprint = (value) => createHash("sha256").update(value).digest("hex");
 const pixelPin = "fb24bc17ca354b1806783720402e7d0febcc43a3b2e9ce8de17874543ab935b2";
-const meetingPin = "092c48751477e51a5292c4eae6e27005d1f4e50c12d732fc6435a68c154a10fc";
+const meetingPin = "40f0d38f749c59e054f8642d22324c6af2032df3da1d3c28f227da1ed2e203cf";
 
 export function measurementIssues({ productionOnly = false } = {}) {
   const issues = [];

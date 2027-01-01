@@ -93,7 +93,7 @@ Release the booking privacy changes with measurement still off. The calendar mus
 
    - META_SITE_ORIGIN=https://behindthesaute.com
    - META_PIXEL_ID from the approved website dataset (keep as a string)
-   - CALENDLY_BTS_EVENT_TYPE_ID from the active scheduling event type (pmltechpile/30min, not an appointment ID)
+   - CALENDLY_BTS_EVENT_TYPE_ID from the active scheduling event type (pmltechpile/behind-the-saute-30-minute-chef-walkthrough, not an appointment ID)
    - META_CAPI_TOKEN and CALENDLY_API_TOKEN as server secrets. A token in a separate gateway is not injected into the website. Limit Calendly access to the required scheduled event and invitee reads. Do not enable META_TEST_EVENT_CODE: it is rejected in production. Test codes do not isolate real events.
 
 3. Check Coolify's preview scope separately: new production entries can be mirrored even when preview deployments are disabled. In the newly deployed container, use `node scripts/meta-preflight.mjs` with the switch off. Exit 0 means the required settings are present and the public IDs match, **not** that either provider accepted the credentials. Errors name only the keys. Missing or invalid core provider settings keep both channels disabled. Confirm the regional count is zero unless a separate rollout was approved.
