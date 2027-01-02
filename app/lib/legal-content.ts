@@ -28,7 +28,7 @@ export const legalPages: Record<LegalPageSlug, LegalPageContent> = {
     eyebrow: "Legal",
     description:
       "Terms for chefs, culinary businesses, and booking guests who use Behind the Sauté pages, booking flows, and payment features.",
-    effectiveDate: "August 21, 2026",
+    effectiveDate: "January 2, 2027",
     sections: [
       {
         title: "1. Who We Are",
@@ -40,7 +40,7 @@ export const legalPages: Record<LegalPageSlug, LegalPageContent> = {
       {
         title: "2. What BTS Provides",
         body: [
-          "BTS helps private chefs create and operate a branded booking experience for private events. The exact scope, pricing, commission, subscription level, setup work, and support level for each chef are confirmed separately in writing by invoice, order form, email, or signed agreement.",
+          "BTS helps private chefs create and operate a branded booking experience for private events. The scope, plan, fees, setup work and support level for each chef are confirmed separately in writing by invoice, order form, email or signed agreement.",
         ],
         bullets: [
           "Private-chef website or booking page setup",
@@ -77,35 +77,41 @@ export const legalPages: Record<LegalPageSlug, LegalPageContent> = {
         title: "5. Payments Through Stripe Connect",
         body: [
           "BTS uses Stripe Connect to support online booking payments, deposits, platform fees, and related payment flows. During onboarding, BTS may help a chef create or connect a Stripe account.",
-          "Client payments are processed by Stripe. Where configured, payments are associated with the chef's connected Stripe account, and BTS may collect agreed platform fees, subscription fees, commissions, setup fees, or other fees through Stripe Connect or by separate invoice.",
+          "Client payments are processed by Stripe. Where configured, payments are associated with the chef's connected Stripe account. BTS may collect subscription fees, and any other fees agreed in writing, through Stripe or by separate invoice.",
           "Stripe's own terms, account requirements, payout schedules, dispute processes, and fees may apply. Chefs are responsible for refunds, chargebacks, disputes, taxes, and payment obligations connected to their chef services unless BTS caused the issue through its own error.",
         ],
       },
       {
         title: "6. Pricing and Billing",
         body: [
-          "BTS pricing is determined after reviewing the chef's business, booking needs, setup complexity, and support requirements. In general, BTS charges a monthly or yearly maintenance subscription plus a commission percentage on bookings processed through the site. Any setup fees, customization fees, commission percentages, subscription amounts, or other fees will be confirmed before paid work begins.",
+          "BTS offers a monthly plan at $49.99 per month and a yearly plan at $499 per year. Under these plans, BTS charges no setup fee and no commission on your events. Stripe's payment processing fees are separate.",
+          "Your first payment is due when you accept our written offer. Your first paid month or year begins on your launch date, which is the first day guests can both send requests and pay you online through your site. Guest requests and online payments open together on that date, after you have approved the site and Stripe has approved your account. Before then, your site is available to you only as a private preview.",
+          "The monthly plan is billed each month until you cancel. The yearly plan does not renew automatically. BTS will email you at least 30 days before your paid year ends, and will charge you for another year only if you agree in writing. If you do not renew, your service ends when your paid year ends.",
+          "Any extra work or fee must be agreed in writing before that work begins. If you have a separate written agreement with BTS with different pricing, that agreement applies.",
         ],
       },
       {
         title: "7. Refunds for BTS Fees",
         body: [
-          "If you pay a setup or launch fee to BTS, that fee is fully refundable before your site is launched. After launch, setup fees are non-refundable unless we agree otherwise in writing.",
-          "Subscription fees and commissions are not refundable once the applicable billing period or processed booking has begun, unless required by law or agreed in writing.",
+          "If you cancel for any reason before your site launches, or if BTS does not launch your site, BTS will refund all fees you have paid to BTS.",
+          "After launch, monthly subscription fees are not refundable once the billing month has begun, except as stated below or unless required by law or agreed in writing.",
+          "You may cancel a yearly plan within 30 days after launch for a full refund. After that, the yearly fee is not refundable, and your service continues until the end of the paid year, except as stated below or unless required by law or agreed in writing.",
+          "If BTS ends your service before your paid period ends, and you have not materially breached these Terms, BTS will refund the unused part of your fee, based on the days left in that period.",
+          "BTS will pay any refund due to your original payment method within 10 business days after you cancel, or after BTS ends your service or tells you it will not launch your site.",
         ],
       },
       {
         title: "8. Launch Timeline",
         body: [
-          "If BTS commits to a 10-business-day launch timeline, that timeline begins only after BTS receives all required assets, business information, approvals, and onboarding inputs from the chef.",
-          "If BTS does not launch your site within 10 business days after all required assets are received, your first month of maintenance is free. This is a delivery guarantee, not a guarantee of bookings, revenue, leads, sales, search ranking, ad performance, or business growth.",
+          "Any launch date BTS gives you is an estimate, not a guarantee. Timing depends on receiving your menus, prices, photos, availability, booking rules and other required information, on your approval of the site, and on Stripe's approval of your account.",
+          "Your paid time does not begin until your launch date, and you may cancel for a full refund at any time before then, as described in Section 7. If BTS has agreed to a specific launch commitment with you in writing, that commitment applies.",
         ],
       },
       {
         title: "9. Ongoing Service and Cancellation",
         body: [
-          "BTS may offer monthly or yearly subscriptions. You may cancel ongoing service with 30 days' written notice. Cancellation does not remove your obligation to pay fees already due, commissions on bookings already processed, or charges for work already approved.",
-          "After cancellation, BTS may disable hosting, booking forms, payment flows, admin access, and related services after the notice period ends.",
+          "You may cancel a monthly plan at any time by emailing BTS. Your service continues until the end of the month you have paid for, and BTS will not charge you again. You may cancel a yearly plan as described in Section 7. After launch, cancellation does not remove your obligation to pay fees already due or charges for work already approved.",
+          "After cancellation, BTS may disable hosting, booking forms, payment flows, admin access, and related services after your paid service ends.",
         ],
       },
       {
@@ -156,13 +162,14 @@ export const legalPages: Record<LegalPageSlug, LegalPageContent> = {
       {
         title: "17. Limitation of Liability",
         body: [
-          "To the maximum extent allowed by law, BTS is not liable for indirect, incidental, special, consequential, exemplary, punitive, or lost-profit damages. BTS's total liability for claims related to the service will not exceed the fees paid by you to BTS during the three months before the event giving rise to the claim, unless a different limit is required by law.",
+          "To the maximum extent allowed by law, BTS is not liable for indirect, incidental, special, consequential, exemplary, punitive, or lost-profit damages. BTS's total liability for claims related to the service will not exceed the fees you paid to BTS during the 12 months before the event giving rise to the claim, unless a different limit is required by law.",
         ],
       },
       {
         title: "18. Service Changes and Termination",
         body: [
           "BTS may update, improve, suspend, or discontinue parts of the service over time. BTS may suspend or terminate service if invoices are unpaid, the service is used unlawfully, required onboarding information is false or incomplete, a Stripe or payment issue prevents safe operation, continued service creates legal/security/reputational/operational risk, or you materially breach these Terms.",
+          "If BTS ends your service before your paid period ends, Section 7 explains when you receive a refund.",
         ],
       },
       {
@@ -285,24 +292,28 @@ export const legalPages: Record<LegalPageSlug, LegalPageContent> = {
     eyebrow: "Booking Policy",
     description:
       "How BTS handles its own fees, chef subscriptions, and the default relationship between chef event policies and client booking payments.",
-    effectiveDate: "August 21, 2026",
+    effectiveDate: "January 2, 2027",
     sections: [
       {
-        title: "1. BTS Setup and Launch Fees",
+        title: "1. Before Launch",
         body: [
-          "If a chef pays a BTS setup or launch fee, that fee is fully refundable before the chef's booking site is launched. After launch, setup fees are non-refundable unless BTS agrees otherwise in writing.",
+          "If a chef cancels for any reason before their booking site launches, or if BTS does not launch the site, BTS will refund all fees the chef has paid to BTS.",
         ],
       },
       {
         title: "2. Subscriptions",
         body: [
-          "BTS may offer monthly or yearly subscriptions. Chefs may cancel ongoing service with 30 days' written notice. Cancellation does not remove the obligation to pay subscription fees already due, commissions on bookings already processed, or charges for work already approved.",
+          "Chefs may choose a monthly or yearly plan. Paid time begins on the launch date, which is the first day guests can both send requests and pay online through the chef's site. Chefs may cancel a monthly plan at any time by emailing BTS. Service continues until the end of the month already paid for, and BTS will not charge the chef again. After launch, monthly fees are not refundable once the billing month has begun, except as stated below or unless required by law or agreed in writing.",
+          "A chef may cancel a yearly plan within 30 days after launch for a full refund. After that, the yearly fee is not refundable, and service continues until the end of the paid year, except as stated below or unless required by law or agreed in writing. Yearly plans do not renew automatically.",
+          "If BTS ends a chef's service before the paid period ends, and the chef has not materially breached the Terms, BTS will refund the unused part of the fee, based on the days left in that period.",
+          "BTS will pay any refund due to the original payment method within 10 business days after the chef cancels, or after BTS ends the service or tells the chef it will not launch the site.",
+          "After launch, cancellation does not remove the obligation to pay fees already due or charges for work already approved.",
         ],
       },
       {
-        title: "3. Commission and Platform Fees",
+        title: "3. Commission and Processing Fees",
         body: [
-          "Commission percentages, platform fees, and payment-processing fees are confirmed in writing for each chef. Commissions on bookings already processed are not refundable unless required by law or agreed in writing.",
+          "BTS charges no commission on events under its monthly and yearly plans. Stripe's payment processing fees are separate. If a chef has a separate written agreement with BTS with different pricing, that agreement applies.",
         ],
       },
       {

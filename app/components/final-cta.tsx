@@ -7,8 +7,8 @@ export function FinalCTA() {
         What would this look like for your menus?
       </h2>
       <p className="mx-auto mt-5 max-w-xl text-lg text-pretty text-[#514d47]">
-        In 30 minutes, we’ll walk through a guest request, your approval and the deposit
-        link. Then we’ll cover setup and pricing for your business.
+        In 30 minutes, we’ll walk through a guest request, your approval and how
+        payment works. Then we’ll cover setup and pricing for your business.
       </p>
       <WalkthroughButton className="mt-7" />
       <p className="mt-5 text-sm text-[#514d47]">

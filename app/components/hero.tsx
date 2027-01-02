@@ -14,7 +14,7 @@ export function Hero() {
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-pretty text-[#514d47] sm:text-lg lg:mx-0 xl:text-xl">
             We build your booking system around your menus. Share one link, approve the
-            events you want and track deposits, guest details and prep time in one dashboard.
+            events you want and keep guest details and prep time in one dashboard.
           </p>
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap lg:justify-start">
             <WalkthroughButton />

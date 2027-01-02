@@ -15,7 +15,7 @@ const items = [
   { icon: Clock3, label: "One link for inquiries" },
   { icon: Sparkles, label: "Done-for-you setup" },
   { icon: BadgeCheck, label: "You approve every booking" },
-  { icon: CreditCard, label: "Collect deposits or full payment" },
+  { icon: CreditCard, label: "No commission on events" },
   { icon: MousePointerClick, label: "Event dashboard" },
 ];
 
