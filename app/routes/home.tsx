@@ -4,7 +4,7 @@ import { BookingExample } from "~/components/booking-example";
 import { TrustRail } from "~/components/trust-rail";
 import { SpeedToLead } from "~/components/speed-to-lead";
 import { BookingStory } from "~/components/booking-story";
-// import { Pricing } from "~/components/pricing"; // Re-enable when pricing is finalized
+import { Pricing } from "~/components/pricing";
 import { FAQ } from "~/components/faq";
 import { FinalCTA } from "~/components/final-cta";
 import { Footer } from "~/components/footer";
@@ -19,7 +19,7 @@ export default function Home() {
         <TrustRail />
         <SpeedToLead />
         <BookingStory />
-        {/* <Pricing /> */}
+        <Pricing />
         <FAQ />
         <FinalCTA />
       </main>

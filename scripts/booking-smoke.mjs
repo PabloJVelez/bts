@@ -3,9 +3,11 @@ import { chromium } from 'playwright';
 
 const base = process.env.AUDIT_URL || 'http://127.0.0.1:3105';
 const regional = process.env.EXPECT_REGIONAL_ADS === 'true';
+// Both Texas pilot ads, as written in the BTS-39 ad handoff.
+const ads = ['menu_pricing', 'pasta_dm'];
 const browser = await chromium.launch();
 try {
-  for (const mobile of [false, true]) {
+  await Promise.all(ads.flatMap(ad => [false, true].map(async mobile => {
     const page = await browser.newPage({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 } });
     page.setDefaultTimeout(30000);
     const errors = [];
@@ -28,7 +30,7 @@ try {
       return route.continue();
     });
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(base);
+    await page.goto(new URL('/?utm_source=ig&utm_medium=paid_social&utm_campaign=bts_tx_consults_01&utm_content=' + ad, base).href);
     await page.waitForFunction(() => document.querySelector('body')?.innerText.includes('Book a 30-minute walkthrough'));
     if (mobile) await page.getByRole('button', { name: 'Toggle menu' }).click();
     const cta = page.getByRole('button', { name: 'Book a 30-minute walkthrough', exact: true }).filter({ visible: true }).first();
@@ -40,7 +42,7 @@ try {
     const start = Date.now();
     await cta.click();
     await page.locator('dialog[open]').waitFor();
-    console.log(JSON.stringify({ mobile, modalMs: Date.now() - start }));
+    console.log(JSON.stringify({ ad, mobile, modalMs: Date.now() - start }));
     assert.deepEqual(contacts, [], 'No provider request until the visitor chooses Calendly');
     await page.getByRole('button', { name: 'Load Calendly here' }).click();
     const frame = page.frameLocator('.booking-frame');
@@ -62,9 +64,9 @@ try {
     await page.keyboard.press('Escape');
     await page.locator('dialog[open]').waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ mobile, calendarLoaded: true, retainedOnReopen: true, pageErrors: errors }));
+    console.log(JSON.stringify({ ad, mobile, calendarLoaded: true, retainedOnReopen: true, pageErrors: errors }));
     await page.close();
-  }
+  })));
   const page = await browser.newPage();
   await page.route('**/*', route => {
     const url = new URL(route.request().url());

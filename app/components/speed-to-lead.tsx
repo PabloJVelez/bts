@@ -51,14 +51,14 @@ const storyBeats: StoryBeat[] = [
   },
   {
     role: "question",
-    title: "Do I still need to text a payment link?",
+    title: "When do we sort out payment?",
     range: [0.71, 0.78, 0.87],
   },
   {
     role: "answer",
-    title: "Keep the conversation personal.",
-    copy: "Once you approve, your guest gets a",
-    metric: "payment link by email",
+    title: "After you approve.",
+    copy: "Arrange it with your guest, or if it’s enabled, send a",
+    metric: "payment link",
     range: [0.83, 0.92, 1],
   },
 ];

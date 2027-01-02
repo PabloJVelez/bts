@@ -4,9 +4,7 @@ import { WalkthroughButton } from "~/components/walkthrough-button";
 // An illustration from the dinner-for-eight reel, never a live quote or a BTS fee.
 const guests = 8;
 const ticketPrice = 95;
-const depositTickets = 4;
 const total = guests * ticketPrice;
-const deposit = depositTickets * ticketPrice;
 const week = ["28", "29", "30", "31", "1", "2", "3"];
 
 export function ChefCalendarExample() {
@@ -34,7 +32,7 @@ export function ChefCalendarExample() {
         <p className="mt-2 text-sm text-white/85">Prep and travel time reserved</p>
         <p className="mt-4 flex items-center gap-2 text-sm font-semibold">
           <CheckCircle2 aria-hidden size={17} className="shrink-0 text-[#f8d298]" />
-          ${deposit} deposit received
+          Approved by you
         </p>
       </div>
     </div>
@@ -52,7 +50,8 @@ export function BookingExample() {
           </h2>
           <p className="mt-3 text-pretty text-[#514d47]">
             Olivia requests your Coastal Italian menu for eight. You review the details and
-            approve the dinner. Only then does she get a payment link.
+            approve the dinner. Then you arrange payment with her, or send a payment link if
+            it’s enabled for your site.
           </p>
         </div>
         <div className="mx-auto mt-6 grid max-w-lg gap-4 md:max-w-none md:grid-cols-2 md:gap-6">
@@ -66,18 +65,18 @@ export function BookingExample() {
                 <dd className="font-serif text-2xl font-semibold">${total}</dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-3">
-                <dt>Deposit<span className="block text-[#5d5851]">{depositTickets} tickets × ${ticketPrice}</span></dt>
-                <dd className="font-serif text-2xl font-semibold text-[#87491f]">${deposit}</dd>
+                <dt>Payment<span className="block text-[#5d5851]">On your terms</span></dt>
+                <dd className="text-right font-semibold text-[#87491f]">After you approve</dd>
               </div>
             </dl>
             <p className="text-sm leading-relaxed text-[#514d47]">
-              Olivia pays for {depositTickets} tickets to cover the deposit. That leaves ${total - deposit} to pay.
+              Olivia sees this estimate before she sends her request. She isn’t charged when she sends it.
             </p>
           </div>
           <ChefCalendarExample />
         </div>
         <p className="mt-5 text-center text-sm text-balance text-[#5d5851]">
-          Example dinner prices, not BTS fees. You set the menu prices and deposit terms.
+          Example dinner prices, not BTS fees. You set the menu prices and payment terms.
         </p>
         <WalkthroughButton className="mt-5 w-full md:hidden" />
       </div>

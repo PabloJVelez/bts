@@ -35,7 +35,7 @@ const scenes = [
     image: "/images/booking/estimate.png",
     frame: "aspect-[280/173]",
     alt: "Plated dinner estimate: $95 per person, $760 for eight guests",
-    start: 0.22,
+    start: 0.25,
   },
   {
     id: "review",
@@ -45,28 +45,18 @@ const scenes = [
     image: "/images/booking/review.png",
     frame: "aspect-[390/264] object-top",
     alt: "Olivia’s pending event with controls to accept or reject her request",
-    start: 0.46,
-  },
-  {
-    id: "payment",
-    view: "Guest email",
-    title: "Your guest gets a payment link.",
-    line: "After approval, the email shows the $380 deposit and a link to buy four tickets.",
-    image: "/images/booking/payment.png",
-    frame: "aspect-[380/317]",
-    alt: "Payment email with the dinner total, minimum deposit and purchase link",
-    start: 0.7,
+    start: 0.5,
   },
   {
     id: "agenda",
     view: "Chef calendar",
     title: "Plan the dinner.",
-    line: "Olivia’s dinner is confirmed for 5 PM. Check payment status and plan prep and travel in your dashboard.",
+    line: "Olivia’s dinner is confirmed for 5 PM. Arrange payment with her, then plan prep and travel.",
     image: "/images/booking/agenda.png",
     // Frame the agenda entry, not the app toolbar or unused calendar space.
     frame: "aspect-[390/106] object-[50%_54.3%]",
     alt: "Olivia’s dinner listed as confirmed on December 29 at 5 PM",
-    start: 0.88,
+    start: 0.75,
   },
 ] as const;
 
@@ -143,7 +133,7 @@ function TimelineStage({ compact }: { compact: boolean }) {
   const step = scenes.indexOf(active) + 1;
 
   return (
-    <div ref={target} className="relative h-[480svh]">
+    <div ref={target} className="relative h-[400svh]">
       <div className="sticky top-0 flex h-svh items-center justify-center overflow-hidden px-4 pt-14 sm:px-6 lg:px-8">
         <div className="mx-auto grid w-full max-w-[31rem] items-center gap-5 lg:max-w-5xl lg:grid-cols-2 lg:gap-16">
           <div className="rounded-2xl border border-white/15 bg-[#202024] p-3 sm:p-5 lg:order-last">
@@ -177,7 +167,7 @@ function TimelineStage({ compact }: { compact: boolean }) {
 
 function ReducedMotionStory() {
   return (
-    <div className="mx-auto grid max-w-6xl gap-5 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-3 lg:px-8">
+    <div className="mx-auto grid max-w-6xl gap-5 px-4 py-12 sm:px-6 md:grid-cols-2 lg:px-8">
       {scenes.map((scene, index) => (
         <article key={scene.id} className="rounded-2xl border border-white/15 bg-[#202024] p-4">
           <p className="text-sm font-medium text-[#f2a96f]">0{index + 1} / {scene.view}</p>
@@ -215,7 +205,7 @@ export function BookingStory() {
           From the first message to dinner service.
         </h2>
         <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-white/62 sm:text-lg">
-          Follow one sample booking through the guest menu, your dashboard and the payment email.
+          Follow one sample booking through the guest menu, the request and your dashboard.
         </p>
       </div>
 

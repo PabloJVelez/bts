@@ -29,13 +29,13 @@ export const meta: MetaFunction = () => {
     {
       name: "description",
       content:
-        "We build a booking system around your menus. Approve private dinners, collect deposits and manage event details and prep time in one dashboard.",
+        "We build a booking system around your menus. Approve private dinners and manage event details and prep time in one dashboard.",
     },
     { property: "og:title", content: "Behind the Sauté | Booking & Event Management for Private Chefs" },
     {
       property: "og:description",
       content:
-        "A booking system built for private chefs. Share your menus, review requests, collect deposits and plan events in one place.",
+        "A booking system built for private chefs. Share your menus, review requests and plan events in one place.",
     },
     { property: "og:url", content: "https://behindthesaute.com" },
     { name: "twitter:card", content: "summary_large_image" },

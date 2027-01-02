@@ -11,6 +11,5 @@ Files under public/images/booking are captures of the real product using the Mob
 
 - menu.png and estimate.png: actual storefront, isolated local pilot seed, 390 px wide at 2×. Coastal Italian, plated dinner, eight at $95. The licensed service photo replaced the demo art in the local fixture only. No form submission.
 - review.png and agenda.png: original demo admin captures (13-detail and 17-reserved). CSS focuses the pending review and the confirmed calendar row. Confirmed means the date is reserved, not proof of payment.
-- payment.png: payment section rendered by the original guest acceptance email template at a 390 px viewport. Four $95 tickets cover the sample $380 minimum, not an actual charge.
 
 Keep the active and reduced-motion views on the same set. The older desktop recordings and previous source images remain untouched for reference, but show different bookings and should not be mixed into this example. When replacing with client photography, require permission for the specific web or ad use. No third-party identifiers or live customer records.

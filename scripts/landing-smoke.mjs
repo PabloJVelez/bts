@@ -9,6 +9,11 @@ const checks = [
   [320, 568], [360, 740], [390, 844], [430, 932], [768, 1024], [1024, 768], [1440, 900],
   [390, 844, true], [1440, 900, true],
 ];
+// Both Texas pilot ads, as written in the BTS-39 ad handoff. Every size runs both.
+const ads = [
+  { source: "ig", content: "menu_pricing" },
+  { source: "fb", content: "pasta_dm" },
+];
 
 // A lazy image can be in the viewport one frame before its request starts.
 async function decode(image) {
@@ -23,7 +28,7 @@ async function decode(image) {
   }, undefined, { timeout: 6000 });
 }
 
-async function review([width, height, reduced = false]) {
+async function review([width, height, reduced, ad]) {
   const page = await browser.newPage({
     viewport: { width, height }, reducedMotion: reduced ? "reduce" : "no-preference",
     isMobile: width < 768, hasTouch: width < 768, serviceWorkers: "block",
@@ -40,12 +45,17 @@ async function review([width, height, reduced = false]) {
     return route.abort();
   });
   try {
-    const hook = reduced ? "guest" : "reply";
-    const res = await page.goto(base.origin + "/?utm_source=instagram&utm_medium=paid_social&utm_content=" + hook);
+    const hook = ad.content;
+    const res = await page.goto(base.origin + "/?utm_source=" + ad.source + "&utm_medium=paid_social&utm_campaign=bts_tx_consults_01&utm_content=" + hook);
     assert.equal(res.status(), 200);
     await page.waitForFunction(() => document.readyState === "complete");
     await page.waitForTimeout(400);
     assert.doesNotMatch(await page.locator("body").textContent(), /7x more likely|5 minutes|Get My Booking Page Built/i);
+    // Offer claims BTS no longer makes, or that new chef sites do not support yet.
+    assert.doesNotMatch(await page.locator("body").textContent(), /\$380|four tickets|4 tickets|deposit received|collect deposits(?!\?)|plus a commission|10.business.day/i);
+    for (const selector of ["meta[name=description]", "meta[property='og:description']"]) {
+      assert.doesNotMatch(await page.locator(selector).getAttribute("content"), /deposit/i);
+    }
     assert.match(await page.locator("main section").first().textContent(), /event management for private chefs/i);
     assert.match(await page.locator("h1").innerText(), /paid bookings/);
     const cta = page.getByRole("button", { name: "Book a 30-minute walkthrough", exact: true });
@@ -58,7 +68,7 @@ async function review([width, height, reduced = false]) {
     assert.equal(new URL(page.url()).searchParams.get("utm_content"), hook);
     assert.equal(new URL(page.url()).hash, "#sample");
     const story = (await sample.innerText()).replace(/\s+/g, " ");
-    for (const label of ["8 guests × $95", "$760", "4 tickets × $95", "$380 deposit received", "Chef calendar", "not BTS fees"]) {
+    for (const label of ["8 guests × $95", "$760", "After you approve", "Approved by you", "Chef calendar", "not BTS fees"]) {
       assert.ok(story.includes(label), "Missing sample text: " + label);
     }
     assert.ok(await sample.evaluate(el => [...el.querySelectorAll("*")].every(n => !n.clientWidth || n.scrollWidth <= n.clientWidth + 2)));
@@ -73,14 +83,14 @@ async function review([width, height, reduced = false]) {
     assert.equal(await photo.getAttribute("src"), "/images/dinner-service.jpg");
     assert.equal(await photo.evaluate(async el => { await el.decode(); return el.naturalWidth; }), 1280);
     assert.equal(await page.locator("main video").count(), 0);
-    const screens = ["menu", "estimate", "review", "payment", "agenda"];
+    const screens = ["menu", "estimate", "review", "agenda"];
     const images = page.locator("#story img");
     assert.deepEqual(await images.evaluateAll(els => els.map(el => el.getAttribute("src"))),
       screens.map(screen => "/images/booking/" + screen + ".png"));
     const stage = page.locator("#story .sticky");
     if (reduced || height <= 735) {
       assert.equal(await stage.count(), 0);
-      assert.equal(await page.locator("#story article").count(), 5);
+      assert.equal(await page.locator("#story article").count(), screens.length);
       for (const img of await images.all()) {
         await img.scrollIntoViewIfNeeded();
         await decode(img);
@@ -88,7 +98,7 @@ async function review([width, height, reduced = false]) {
         assert.ok(box.width > 200 && box.height > 50 && box.x >= 0 && box.x + box.width <= width);
       }
     } else {
-      const frames = [0.1, 0.34, 0.58, 0.82, 0.96];
+      const frames = [0.12, 0.38, 0.63, 0.9];
       for (const [index, position] of frames.entries()) {
         await stage.evaluate((el, at) => {
           const r = el.parentElement.getBoundingClientRect();
@@ -110,7 +120,7 @@ async function review([width, height, reduced = false]) {
             };
           });
         });
-        assert.equal(shown.length, 5);
+        assert.equal(shown.length, screens.length);
         assert.equal(shown.filter(p => p.opacity > 0).length, 1, "Previous screen still visible");
         assert.equal(shown[index].opacity, 1, "Show the matching screen at full contrast");
         assert.ok(shown[index].fits, "Screen or caption clipped: " + screens[index] + " on " + width);
@@ -120,8 +130,11 @@ async function review([width, height, reduced = false]) {
       e => /hero-chef|chefeve(?:nt|t)hub|\/videos\//i.test(e.name))), false, "Old media requested");
     const pricing = page.getByRole("button", { name: "How much does Behind the Sauté cost?" });
     await pricing.click();
-    assert.match(await page.locator("#faq").innerText(), /commission on bookings/);
-    assert.match(await page.locator("#faq").innerText(), /before paid work starts/);
+    for (const term of [/\$499 for the year.*\$49\.99 a month/, /no setup fee/, /no commission on your events/, /within 30 days after launch/, /cancel the monthly plan any time by email/, /never renews automatically/]) {
+      assert.match(await page.locator("#faq").innerText(), term);
+    }
+    const plans = (await page.locator("#pricing").innerText()).replace(/\s+/g, " ");
+    assert.match(plans, /Yearly \$499 a year.*Monthly \$49\.99 a month/);
     const menu = page.getByRole("button", { name: "Toggle menu" });
     if (width < 768) {
       await menu.click();
@@ -151,13 +164,34 @@ async function review([width, height, reduced = false]) {
     }
     assert.deepEqual(traffic, []);
     assert.deepEqual(errors, []);
-    console.log("PASS", width, height, reduced ? "reduced motion" : "default");
+    console.log("PASS", ad.content, width, height, reduced ? "reduced motion" : "default");
   } finally {
     await page.close();
   }
 }
+
+// The three pages must state the same terms.
+async function reviewPolicies() {
+  const page = await browser.newPage({ serviceWorkers: "block" });
+  await page.route("**/*", route => new URL(route.request().url()).origin === base.origin ? route.continue() : route.abort());
+  const expected = {
+    "/terms": [/\$49\.99 per month and a yearly plan at \$499 per year/, /no setup fee and no commission/, /does not renew automatically/, /during the 12 months before/, /within 10 business days/, /cancel a monthly plan at any time by emailing/, /is an estimate, not a guarantee/],
+    "/cancellation-policy": [/refund all fees the chef has paid/, /within 30 days after launch for a full refund/, /cancel a monthly plan at any time by emailing/, /based on the days left/, /within 10 business days/, /no commission/],
+  };
+  for (const [path, terms] of Object.entries(expected)) {
+    const res = await page.goto(base.origin + path);
+    assert.equal(res.status(), 200);
+    const text = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+    for (const term of terms) assert.match(text, term, path);
+    assert.doesNotMatch(text, /30 days.? written notice|three months before|first month of maintenance|notice period|confirm\.\]/i, path);
+    console.log("PASS", path);
+  }
+  await page.close();
+}
 try {
-  for (let i = 0; i < checks.length; i += 3) await Promise.all(checks.slice(i, i + 3).map(review));
+  const runs = ads.flatMap(ad => checks.map(([width, height, reduced = false]) => [width, height, reduced, ad]));
+  for (let i = 0; i < runs.length; i += 3) await Promise.all(runs.slice(i, i + 3).map(review));
+  await reviewPolicies();
 } finally {
   await browser.close();
 }

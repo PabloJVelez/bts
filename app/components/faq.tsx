@@ -16,7 +16,7 @@ const faqs = [
   {
     question: "How much does Behind the Sauté cost?",
     answer:
-      "Pricing depends on setup and support. Typically there’s a monthly or yearly maintenance subscription plus a commission on bookings processed through your site. We confirm your setup costs, commission and other fees in writing before paid work starts. Payment processing fees may also apply.",
+      "$499 for the year, which saves you about $100, or $49.99 a month. There’s no setup fee and we take no commission on your events. You pay when you accept our written offer, but your paid time starts the day your site launches, which is when guests can send requests and pay you online. If you cancel before launch, you get a full refund. On the yearly plan, you can also cancel within 30 days after launch for a full refund, and it never renews automatically. You can cancel the monthly plan any time by email. Your site stays up through the month you’ve paid for, and we won’t charge you again. Stripe charges its own card processing fees.",
   },
   {
     question: "Do I still control which events I accept?",
@@ -26,17 +26,17 @@ const faqs = [
   {
     question: "Can I collect deposits?",
     answer:
-      "Yes. After you accept the event, the client gets a confirmation email with a link to pay the deposit or purchase tickets online.",
+      "You set your own deposit terms. Every request comes to you first. After you accept it, you arrange payment with your guest, or send a payment link if online payment is enabled for your site.",
   },
   {
     question: "Can clients purchase tickets?",
     answer:
-      "Yes. If the event is ticketed, clients can purchase tickets from the same booking flow instead of coordinating payment through DMs.",
+      "Online ticket sales aren’t on by default. If you host ticketed events, ask us on the walkthrough what your site can support.",
   },
   {
     question: "What if I want to keep texting my clients?",
     answer:
-      "Keep texting. BTS gives you one place to collect event details, approve the fit, and send the payment link, so DMs stay personal without becoming the place you chase every detail.",
+      "Keep texting. BTS gives you one place to collect event details, and approve the fit, so DMs stay personal without becoming the place you chase every detail.",
   },
   {
     question: "What if I already have a website?",
@@ -46,7 +46,12 @@ const faqs = [
   {
     question: "How long does setup take?",
     answer:
-      "You send your menu, photos, and branding. We do the build. Timeline depends on how fast content is ready.",
+      "You send your menu, photos and branding, and we build the site. Timing depends on how quickly we have everything. You don’t use up any paid time while we build.",
+  },
+  {
+    question: "Do I need a Stripe account?",
+    answer:
+      "Yes, to take payments online. It’s your own account, and we help you connect it. Stripe will ask you to verify your identity and business and add a bank account. Its review can take time, so it’s best to start early. Guest requests and online payments open together on launch day, once you’ve approved the site and Stripe has approved your account. Your paid time starts then too.",
   },
   {
     question: "Do I need any technical skills?",
